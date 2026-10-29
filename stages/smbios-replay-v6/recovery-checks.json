@@ -1,0 +1,10 @@
+[
+  {
+    "Mode": "Prepare",
+    "PhysicalHostRefusedBeforeWrites": true
+  },
+  {
+    "Mode": "Complete",
+    "PhysicalHostRefusedBeforeWrites": true
+  }
+]

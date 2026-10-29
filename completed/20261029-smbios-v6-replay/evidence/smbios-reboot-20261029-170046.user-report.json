@@ -1,0 +1,34 @@
+{
+  "stage": "SMBIOS profile persisted across an additional confirmed ordinary guest reboot; recovery still pending",
+  "source": "User-pasted package Verify.ps1 and general Verify.ps1 output; original guest JSON not read",
+  "guest_report": "C:\\ProgramData\\VMHWID\\smbios-replay-v6\\verify-20261029-170046-9248a829.json",
+  "general_guest_snapshot": "C:\\ProgramData\\VMHWID\\verify-20261029-170050.json",
+  "compared_with": "verify-20261029-165741.json",
+  "previous_boot_utc_as_reported": "2026-10-29T13:56:48.5000000Z",
+  "boot_utc_as_reported": "2026-10-29T14:00:13.5000000Z",
+  "result": "PASS",
+  "all_eleven_comparisons_match": true,
+  "general_changed_points": 0,
+  "service": { "state": "Running", "start_mode": "Boot" },
+  "driver_sha256": "83BA7D6FF96F4A39E79C2E5CD65A2AB85A90CB8C539E7CA850AAC8542F8A62E3",
+  "identity_unchanged": {
+    "system.uuid": "E6394D56-4328-A29F-AE8C-04E71F069FC6",
+    "net.macs": "00:0C:29:06:9F:C6"
+  },
+  "smbios_points": {
+    "system.manufacturer": "ASRock",
+    "system.model": "MAG B550",
+    "bios.manufacturer": "ASRock",
+    "bios.serial": "EZX2ANQ91H",
+    "bios.version": "1.F0",
+    "board.manufacturer": "MAG B550",
+    "board.product": "MAG B550",
+    "board.serial": "EM059FD178",
+    "board.version": "1.0"
+  },
+  "limits": [
+    "Recovery and component removal not yet observed",
+    "Historical fixture is not a realistic full PC profile",
+    "Internal firmware/cache correctness and known memory-boundary defects not resolved by this observation"
+  ]
+}

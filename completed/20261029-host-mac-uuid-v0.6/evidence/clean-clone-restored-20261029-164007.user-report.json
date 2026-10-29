@@ -1,0 +1,26 @@
+{
+  "stage": "MAC and system UUID round-trip accepted on one fresh clone: Apply, first boot, ordinary reboot, Restore and guest boot",
+  "source": "User-pasted Verify output; original guest JSON not read",
+  "vmx": "G:\\VM TEST\\Clone\\Clone of TEST.vmx",
+  "guest_snapshot": "C:\\ProgramData\\VMHWID\\verify-20261029-164007.json",
+  "compared_with": "verify-20261029-163655.json",
+  "changed_points": 3,
+  "restored_points": {
+    "system.uuid": "E6394D56-4328-A29F-AE8C-04E71F069FC6",
+    "system.serial": "VMware-56 4d 39 e6 28 43 9f a2-ae 8c 04 e7 1f 06 9f c6",
+    "net.0.mac": "00:0C:29:06:9F:C6"
+  },
+  "matches_fresh_clone_baseline": true,
+  "host_restore_confirmed": {
+    "log": "G:\\VM HWID\\logs\\vmhwid.log",
+    "backup_used": "G:\\VM HWID\\backup\\Clone of TEST_20261029-153354.vmx",
+    "pre_restore_checkpoint": "G:\\VM HWID\\backup\\restore-checkpoints\\Clone of TEST_e44e530c1cf24b62b1b22e307c714bee.vmx",
+    "vmx_after_boot_has_original_uuid_and_generated_mac": true
+  },
+  "other_measured_points": "Unchanged according to the complete user-pasted report",
+  "limits": [
+    "uuid.location persistence remains open",
+    "Single VM and single NIC only",
+    "No SMBIOS driver or disk filter acceptance is implied"
+  ]
+}

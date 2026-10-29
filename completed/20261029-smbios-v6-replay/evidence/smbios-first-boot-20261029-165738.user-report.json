@@ -1,0 +1,51 @@
+{
+  "stage": "First boot of the preserved SMBIOS candidate passed observed-profile checks; another reboot and recovery remain pending",
+  "source": "User-pasted package Verify.ps1 and general guest Verify.ps1 output; original guest JSON reports have not been read",
+  "package": "G:\\VM HWID\\stages\\smbios-replay-v6",
+  "guest_report": "C:\\ProgramData\\VMHWID\\smbios-replay-v6\\verify-20261029-165738-3156581d.json",
+  "general_guest_snapshot": "C:\\ProgramData\\VMHWID\\verify-20261029-165741.json",
+  "general_compare_base": "verify-20261029-164007.json",
+  "boot_utc_as_reported": "2026-10-29T13:56:48.5000000Z",
+  "package_result": "PASS",
+  "all_eleven_comparisons_match": true,
+  "smbios_points": {
+    "system.manufacturer": "ASRock",
+    "system.model": "MAG B550",
+    "bios.manufacturer": "ASRock",
+    "bios.serial": "EZX2ANQ91H",
+    "bios.version": "1.F0",
+    "board.manufacturer": "MAG B550",
+    "board.product": "MAG B550",
+    "board.serial": "EM059FD178",
+    "board.version": "1.0"
+  },
+  "unchanged_identity": {
+    "system.uuid": "E6394D56-4328-A29F-AE8C-04E71F069FC6",
+    "net.macs": "00:0C:29:06:9F:C6"
+  },
+  "service": { "state": "Running", "start_mode": "Boot" },
+  "driver_sha256": "83BA7D6FF96F4A39E79C2E5CD65A2AB85A90CB8C539E7CA850AAC8542F8A62E3",
+  "diagnostics_not_acceptance_criteria": {
+    "DevStatus": 0,
+    "Flags": 127,
+    "FwPatch": 3,
+    "Patched": 6,
+    "Found": 1,
+    "CacheWrite": null,
+    "MapOk": 2,
+    "MapFail": 0,
+    "SigHits": 1
+  },
+  "general_compare": {
+    "changed_points": 7,
+    "names": ["system.manufacturer", "system.model", "system.serial", "bios.version", "board.manufacturer", "board.product", "board.serial"],
+    "other_measured_points": "Unchanged in the complete user-pasted report"
+  },
+  "limits": [
+    "Observed CIM fields only; full internal firmware/cache correctness is not established",
+    "Blank CacheWrite is not interpreted as success or failure",
+    "Board manufacturer/product share the historical field; this fixture is not a realistic complete PC profile",
+    "Known kernel memory-boundary defects remain unresolved",
+    "Repeated reboot persistence and recovery are not yet accepted"
+  ]
+}

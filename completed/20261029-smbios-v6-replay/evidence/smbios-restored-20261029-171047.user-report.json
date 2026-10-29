@@ -1,0 +1,37 @@
+{
+  "stage": "Observed SMBIOS round-trip accepted on one clone: install, boot, ordinary reboot, disable, full power cycle, baseline verification and component removal",
+  "source": "User-pasted Recovery.ps1 Complete and general Verify.ps1 output; original guest JSON reports not directly read",
+  "recovery_report": "C:\\ProgramData\\VMHWID\\smbios-replay-v6\\recovery-20261029-171047-3f19284c.json",
+  "general_guest_snapshot": "C:\\ProgramData\\VMHWID\\verify-20261029-171051.json",
+  "general_compare_base": "verify-20261029-170050.json",
+  "boot_utc_as_reported": "2026-10-29T14:09:32.5000000Z",
+  "recovery_result": "RESTORED - original profile matched; replay service and installed driver file removed.",
+  "before_cleanup": { "service_state": "Stopped", "start_mode": "Disabled" },
+  "cleanup": {
+    "delete_service": "Success in user output",
+    "service_and_installed_sys_removed": "Confirmed by the Recovery script reaching RESTORED after its existence checks",
+    "package_archive_and_logs": "Preserved by design",
+    "testsigning": "Not changed by recovery; was already enabled before driver installation"
+  },
+  "restored_points": {
+    "system.manufacturer": "VMware, Inc.",
+    "system.model": "VMware Virtual Platform",
+    "bios.manufacturer": "Phoenix Technologies LTD",
+    "bios.serial": "VMware-56 4d 39 e6 28 43 9f a2-ae 8c 04 e7 1f 06 9f c6",
+    "bios.version": "6.00",
+    "board.manufacturer": "Intel Corporation",
+    "board.product": "440BX Desktop Reference Platform",
+    "board.serial": "None",
+    "board.version": "None",
+    "system.uuid": "E6394D56-4328-A29F-AE8C-04E71F069FC6",
+    "net.macs": "00:0C:29:06:9F:C6"
+  },
+  "general_changed_points": 7,
+  "general_report_matches_original_measured_baseline": true,
+  "limits": [
+    "One BIOS VMware guest, Windows 10 19044 x64, TESTSIGNING enabled and VBS not running",
+    "Observed CIM fields and component lifecycle only; memory-boundary correctness is not established",
+    "Historical manufacturer/model fixture remains semantically unrealistic",
+    "Driver defects documented in the audit remain open"
+  ]
+}

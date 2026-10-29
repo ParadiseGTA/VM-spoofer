@@ -1,0 +1,3 @@
+# Stage/checkpoint manifests describe exact bytes, including line endings.
+/stages/smbios-replay-v6/** -text whitespace=cr-at-eol
+/completed/** -text whitespace=cr-at-eol

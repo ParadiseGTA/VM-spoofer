@@ -1,0 +1,42 @@
+{
+  "stage": "Host MAC/UUID Apply and first guest boot confirmed; reboot persistence and rollback pending",
+  "source": "User-pasted guest output and attached Apply result; original guest JSON not read",
+  "vmx": "G:\\VM TEST\\Clone\\Clone of TEST.vmx",
+  "apply_result": {
+    "keys": 8,
+    "changed": 8,
+    "checks_failed": 0
+  },
+  "guest_snapshot": "C:\\ProgramData\\VMHWID\\verify-20261029-163452.json",
+  "compared_with": "verify-20261029-162853.json",
+  "guest_last_boot_as_reported": "29.10.2026 16:34:08",
+  "changed_points": {
+    "system.uuid": {
+      "before": "E6394D56-4328-A29F-AE8C-04E71F069FC6",
+      "now": "D6B24D56-C977-66C1-7A9C-9AD0C2E37D25",
+      "matches_preview": true
+    },
+    "system.serial": {
+      "before": "VMware-56 4d 39 e6 28 43 9f a2-ae 8c 04 e7 1f 06 9f c6",
+      "now": "VMware-56 4d b2 d6 77 c9 c1 66-7a 9c 9a d0 c2 e3 7d 25"
+    },
+    "net.0.mac": {
+      "before": "00:0C:29:06:9F:C6",
+      "now": "00:50:56:19:FA:D3",
+      "matches_preview": true
+    }
+  },
+  "other_reported_guest_points": "Unchanged from the baseline according to the complete pasted report",
+  "host_vmx_after_boot": {
+    "uuid.bios": "56 4d B2 D6 77 C9 C1 66-7A 9C 9A D0 C2 E3 7D 25",
+    "uuid.location": "56 4d 39 e6 28 43 9f a2-ae 8c 04 e7 1f 06 9f c6",
+    "ethernet0.address": "00:50:56:19:fa:d3",
+    "ethernet0.addressType": "static",
+    "ethernet0.generatedAddress": null,
+    "ethernet0.generatedAddressOffset": null,
+    "uuid.action": "keep",
+    "smbios.reflectHost": "FALSE"
+  },
+  "open_issue": "uuid.location reverted to its original value after boot; all eight VMX operations are not accepted as persistent",
+  "latest_backup_observed": "G:\\VM HWID\\backup\\Clone of TEST_20261029-153354.vmx"
+}

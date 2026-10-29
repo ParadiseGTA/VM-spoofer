@@ -1,0 +1,61 @@
+{
+  "name": "smbios-replay-v6",
+  "status": "observed-profile-round-trip-accepted-on-one-guest; kernel-defects-open",
+  "preserved_driver_sha256": "83BA7D6FF96F4A39E79C2E5CD65A2AB85A90CB8C539E7CA850AAC8542F8A62E3",
+  "host_checks_passed": 15,
+  "files": [
+    {
+      "path": "checks.json",
+      "bytes": 1575,
+      "sha256": "9b97c5b54debf7441140ee580b261c4542b2a85c77f2996f7665826f45a79f95"
+    },
+    {
+      "path": "Common.ps1",
+      "bytes": 4562,
+      "sha256": "b3156556123e1ace74e79394aa8ed705716c838a7817a00f5e63192df82719df"
+    },
+    {
+      "path": "hwsmbios.c",
+      "bytes": 27509,
+      "sha256": "22061695eed6a5617138d26f8d5561581e858851d32d235da09654d32ac982a7"
+    },
+    {
+      "path": "hwsmbios.sys",
+      "bytes": 13704,
+      "sha256": "83ba7d6ff96f4a39e79c2e5cd65a2ab85a90cb8c539e7ca850aac8542f8a62e3"
+    },
+    {
+      "path": "Install.ps1",
+      "bytes": 4887,
+      "sha256": "f227f8f94f6e9e0228beb119ceab3569de26e0a79033a6ab300757a63d66ec0b"
+    },
+    {
+      "path": "profile.json",
+      "bytes": 214,
+      "sha256": "66b01ba41ec28d7aec47d24adf2d0ba3ddd461b67065f1a5b9c8b9344ab0ab0d"
+    },
+    {
+      "path": "README.md",
+      "bytes": 6948,
+      "sha256": "25be6257d7d74adb38375e9a1ff244290910f181fa7af297744c37f9056a4501"
+    },
+    {
+      "path": "recovery-checks.json",
+      "bytes": 166,
+      "sha256": "8d62b9f6393ca2e542256c80b3e8966612e42d3d20db0d0dc5fafdcc8ab158dd"
+    },
+    {
+      "path": "Recovery.ps1",
+      "bytes": 7822,
+      "sha256": "fb19659a4bf88f5deeab1c504c6664c46083fb27e4f2a18f64e5d06beb6ff85b"
+    },
+    {
+      "path": "Verify.ps1",
+      "bytes": 3608,
+      "sha256": "5b06a032b38f3f161348d10f07d5159453fd55271eda1ba3f9f136ca1e8b9383"
+    }
+  ],
+  "recovery_script_parse": "passed under Windows PowerShell 5.1",
+  "recovery_physical_host_guard_checks_passed": 2,
+  "acceptance_checkpoint": "docs/checkpoints/smbios-replay-first-boot-20261029.md"
+}

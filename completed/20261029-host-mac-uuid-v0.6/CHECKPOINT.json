@@ -1,0 +1,72 @@
+{
+  "date": "2026-10-29",
+  "scope": "Host v0.6 MAC/UUID observed round-trip on one fresh clone",
+  "evidence_source": "User-pasted guest console output plus host-side checks; original guest JSON files not directly retrieved",
+  "limitations": [
+    "uuid.location persistence open",
+    "Only MAC/UUID and one NIC live accepted",
+    "Other host capabilities and multi-VM uniqueness not accepted"
+  ],
+  "files": [
+    {
+      "path": "data/keys.json",
+      "bytes": 1526,
+      "sha256": "cc9e4aa9c77fec5f1f4484865f84021247e4ed89511adfcd27da1b0e51b98cee"
+    },
+    {
+      "path": "data/options.json",
+      "bytes": 16434,
+      "sha256": "9a77bbd58f0fb5b454e7ac092871506006ecea22de88952b6c9c16d45ceca26a"
+    },
+    {
+      "path": "docs/checkpoints/mac-and-preview-fix.md",
+      "bytes": 8217,
+      "sha256": "7c3340ae4ea730fd9cb9d89b000d6b14b82c0d7b0ad3c6f977a116d68b57183a"
+    },
+    {
+      "path": "docs/checkpoints/mac-uuid-live-acceptance-20261029.md",
+      "bytes": 3705,
+      "sha256": "a5fd4bab1ddecae0836345ce8e148b0f103c4fc97b06892e7cbc0da5966d6878"
+    },
+    {
+      "path": "evidence/clean-clone-after-apply-20261029-163452.user-report.json",
+      "bytes": 1738,
+      "sha256": "4f1417e7fd807bac137358bef07d729689ef4dcc34795633f3f209ac47b4d87d"
+    },
+    {
+      "path": "evidence/clean-clone-reboot-20261029-163655.user-report.json",
+      "bytes": 1278,
+      "sha256": "4772abc883226d0f918b5a96e6a1316f3a6946bfc2125bb2bf992857e071fb63"
+    },
+    {
+      "path": "evidence/clean-clone-restored-20261029-164007.user-report.json",
+      "bytes": 1241,
+      "sha256": "ca1f9fce347b4c9b7106ebb41c7a52b8e4f6445f15b6b2853fec8f29966798f3"
+    },
+    {
+      "path": "guest/Verify.ps1",
+      "bytes": 5180,
+      "sha256": "e87980f5f5456c046a0b6a8130414039b4ae1ddf7619571cb313d46dce93301b"
+    },
+    {
+      "path": "README.txt",
+      "bytes": 10793,
+      "sha256": "4e8aa13692098b3da8b5ec1b49c2699285a533523918788928464086f4e293b3"
+    },
+    {
+      "path": "Start.bat",
+      "bytes": 330,
+      "sha256": "d68b6791a2626cacbb698ec52438876cdec2efb30e947be99d4d65abadfec372"
+    },
+    {
+      "path": "tests/HostSafety.Tests.ps1",
+      "bytes": 26138,
+      "sha256": "68ff9bfd7232a53a4949e403ed8f7f318e95d50b8e339893f84028ba51e4c52d"
+    },
+    {
+      "path": "VMHWID.ps1",
+      "bytes": 70234,
+      "sha256": "dd6193ade6d2505321f77e24f1689e29a459fe9672c2475db85f13c810fdb7e1"
+    }
+  ]
+}

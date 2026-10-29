@@ -1,0 +1,62 @@
+﻿[
+    {
+        "Name":  "All three scripts parse under Windows PowerShell 5.1",
+        "Passed":  true
+    },
+    {
+        "Name":  "Canonical candidate passes hash pinning",
+        "Passed":  true
+    },
+    {
+        "Name":  "Different file rejected by hash pinning",
+        "Passed":  true
+    },
+    {
+        "Name":  "Seven-field profile accepted",
+        "Passed":  true
+    },
+    {
+        "Name":  "Missing profile fields rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Overlength profile field rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Control characters rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Unchanged VMware fields cannot pass SMBIOS acceptance",
+        "Passed":  true
+    },
+    {
+        "Name":  "Unexpected UUID change is rejected separately",
+        "Passed":  true
+    },
+    {
+        "Name":  "Changed MAC is rejected separately",
+        "Passed":  true
+    },
+    {
+        "Name":  "Physical machine rejected before installation",
+        "Passed":  true
+    },
+    {
+        "Name":  "Modified guest requires VMware PCI evidence",
+        "Passed":  true
+    },
+    {
+        "Name":  "Clean VMware model accepted by guest guard",
+        "Passed":  true
+    },
+    {
+        "Name":  "Modified SMBIOS with VMware PCI evidence accepted for reading",
+        "Passed":  true
+    },
+    {
+        "Name":  "Installer exits at physical-host guard without reaching any write",
+        "Passed":  true
+    }
+]

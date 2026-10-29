@@ -1,0 +1,25 @@
+{
+  "stage": "MAC and system UUID persisted across a confirmed ordinary Windows reboot; VMX rollback acceptance pending",
+  "source": "User-pasted Verify and Win32_OperatingSystem output; original guest JSON not read",
+  "vmx": "G:\\VM TEST\\Clone\\Clone of TEST.vmx",
+  "guest_snapshot": "C:\\ProgramData\\VMHWID\\verify-20261029-163655.json",
+  "compared_with": "verify-20261029-163452.json",
+  "previous_last_boot_as_reported": "29.10.2026 16:34:08",
+  "last_boot_as_reported": "29.10.2026 16:36:25",
+  "changed_points": 0,
+  "system_uuid": "D6B24D56-C977-66C1-7A9C-9AD0C2E37D25",
+  "system_serial": "VMware-56 4d b2 d6 77 c9 c1 66-7a 9c 9a d0 c2 e3 7d 25",
+  "mac": "00:50:56:19:FA:D3",
+  "matches_preview": true,
+  "unresolved": [
+    "uuid.location had reverted after first boot; persistence of every VMX operation is not claimed",
+    "Restoration to the fresh-clone baseline has not yet been tested"
+  ],
+  "rollback_candidate_checked_on_host": {
+    "backup": "G:\\VM HWID\\backup\\Clone of TEST_20261029-153354.vmx",
+    "sha256": "EAF45E33E9992EE80C9CC58F5C4FF6DE726EF222D8E8F25455BC89142F46D1B8",
+    "contains_original_uuid_and_generated_mac": true,
+    "expected_windows_uuid": "E6394D56-4328-A29F-AE8C-04E71F069FC6",
+    "expected_mac": "00:0C:29:06:9F:C6"
+  }
+}
