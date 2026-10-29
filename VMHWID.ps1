@@ -1,6 +1,6 @@
 <#
     VMHWID - VMware hardware profile randomiser
-    v0.2  engine, identity store, diff preview, verification, gui
+    Host safety stage 1: guarded writes, verified backups, soft boot checks.
 
     layout
       Start.bat                 launcher
@@ -11,11 +11,16 @@
       guest\Guest-Spoof.ps1     in-guest pass
       logs\vmhwid.log
 
-    modes
-      native   the guest sees it straight out of the vmx
-      stored   written under SMBIOS.* / board keys, kept and restored,
-               guest reflects it once the rom or the guest pass carries it
-      guest    in-guest only, see guest\Guest-Spoof.ps1
+    support levels
+      vmx      configured host-side; actual guest values require verification
+      partial  a related supported setting, not every property in the label
+      none     disabled; no confirmed writer in this host tool
+
+    safety
+      Apply and Restore require a confirmed powered-off VM, including CLI.
+      -Force is retained for command-line compatibility; it does not bypass guards.
+      Boot test requires VMware Tools and uses only soft shutdown.
+      VM deletion is disabled until directory ownership can be verified.
 
     usage
       .\VMHWID.ps1                               gui
@@ -475,7 +480,10 @@ function Save-Identity {
         items = $items
     }
     $path = Get-IdentityPath -VmxPath $VmxPath
-    ($doc | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath $path -Encoding UTF8
+    $tmp = $path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    [IO.File]::WriteAllText($tmp, ($doc | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
+    if (Test-Path -LiteralPath $path) { [IO.File]::Replace($tmp, $path, [NullString]::Value) }
+    else { [IO.File]::Move($tmp, $path) }
     $path
 }
 
@@ -626,7 +634,91 @@ function Find-Vmrun {
 function Test-VmLocked {
     param([string]$VmxPath)
     $dir = Split-Path -Parent $VmxPath
-    @(Get-ChildItem -LiteralPath $dir -Directory -Filter '*.lck' -ErrorAction SilentlyContinue).Count -gt 0
+    @(Get-ChildItem -LiteralPath $dir -Force -Filter '*.lck' -ErrorAction Stop).Count -gt 0
+}
+
+function Resolve-VmxFile {
+    param([Parameter(Mandatory)][string]$VmxPath)
+    $resolved = Resolve-Path -LiteralPath $VmxPath -ErrorAction Stop
+    if ($resolved.Provider.Name -ne 'FileSystem') { throw 'VMX must be a filesystem file' }
+    $item = Get-Item -LiteralPath $resolved.ProviderPath -Force -ErrorAction Stop
+    if ($item.PSIsContainer -or $item.Extension -ine '.vmx') { throw "not a .vmx file: $VmxPath" }
+    $node = $item
+    while ($null -ne $node) {
+        if ($node.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "VMX path contains a link or junction: $($node.FullName)" }
+        $node = if ($node -is [IO.FileInfo]) { $node.Directory } else { $node.Parent }
+    }
+    $item.FullName
+}
+
+function Get-VmRuntimeState {
+    param([Parameter(Mandatory)][string]$VmxPath)
+    try {
+        $full = Resolve-VmxFile -VmxPath $VmxPath
+        $listed = Invoke-Vmrun -Arguments @('-T', 'ws', 'list')
+        if ($listed.Code -ne 0) { throw ('vmrun list failed: ' + $listed.Output) }
+        $outputLines = @($listed.Output -split "`r?`n" | Where-Object { $_.Trim() })
+        if ($outputLines.Count -eq 0 -or $outputLines[0] -notmatch '^Total running VMs:\s*(\d+)\s*$') { throw 'unrecognised vmrun list output' }
+        $expected = [int]$Matches[1]
+        $paths = @($outputLines | Select-Object -Skip 1)
+        if ($paths.Count -ne $expected) { throw 'incomplete vmrun list output' }
+        foreach ($path in $paths) {
+            if ($path -notmatch '\.vmx$') { throw 'unrecognised VM path in vmrun list' }
+            if ([IO.Path]::GetFullPath($path.Trim()).Equals($full, [StringComparison]::OrdinalIgnoreCase)) {
+                return [pscustomobject]@{ State = 'Running'; Reason = 'listed by vmrun'; Vmx = $full }
+            }
+        }
+        foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name='vmware-vmx.exe'" -ErrorAction Stop)) {
+            if ([string]::IsNullOrWhiteSpace($process.CommandLine)) { throw 'cannot read a VMware process command line; run the host tool as administrator to verify VM ownership' }
+            $matchesInCommand = [regex]::Matches($process.CommandLine, '(?i)(?:"([^"\r\n]+\.vmx)"|(?:^|\s)([^\s"]+\.vmx))(?=\s|$)')
+            if ($matchesInCommand.Count -eq 0) { throw 'cannot identify the VM used by a VMware process' }
+            foreach ($match in $matchesInCommand) {
+                $path = if ($match.Groups[1].Success) { $match.Groups[1].Value } else { $match.Groups[2].Value }
+                if ([IO.Path]::GetFullPath($path).Equals($full, [StringComparison]::OrdinalIgnoreCase)) {
+                    return [pscustomobject]@{ State = 'Running'; Reason = 'vmware-vmx process still owns this VM'; Vmx = $full }
+                }
+            }
+        }
+        $lines = Read-VmxLines -Path $full
+        if (-not [string]::IsNullOrWhiteSpace((Get-VmxValue $lines 'checkpoint.vmState'))) {
+            return [pscustomobject]@{ State = 'Suspended'; Reason = 'checkpoint.vmState is set'; Vmx = $full }
+        }
+        $dir = Split-Path -Parent $full
+        if (@(Get-ChildItem -LiteralPath $dir -Force -File -Filter '*.vmss' -ErrorAction Stop).Count -gt 0) {
+            return [pscustomobject]@{ State = 'Suspended'; Reason = 'a suspend-state file remains'; Vmx = $full }
+        }
+        if (Test-VmLocked -VmxPath $full) {
+            return [pscustomobject]@{ State = 'Locked'; Reason = 'lock artifacts remain; close the VM tab and inspect stale locks separately'; Vmx = $full }
+        }
+        [pscustomobject]@{ State = 'Stopped'; Reason = 'not listed, no VM process, suspend state, or locks'; Vmx = $full }
+    } catch {
+        [pscustomobject]@{ State = 'Unknown'; Reason = $_.Exception.Message; Vmx = $VmxPath }
+    }
+}
+
+function Assert-VmPoweredOff {
+    param([Parameter(Mandatory)][string]$VmxPath)
+    $state = Get-VmRuntimeState -VmxPath $VmxPath
+    if ($state.State -ne 'Stopped') { throw ('VM must be fully powered off: {0} ({1})' -f $state.State, $state.Reason) }
+}
+
+function Copy-VerifiedFile {
+    param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Destination)
+    $hash = (Get-FileHash -LiteralPath $Source -Algorithm SHA256 -ErrorAction Stop).Hash
+    Copy-Item -LiteralPath $Source -Destination $Destination -Force -ErrorAction Stop
+    if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256 -ErrorAction Stop).Hash -ne $hash) { throw "copy verification failed: $Destination" }
+}
+
+function Restore-VmxFile {
+    param([Parameter(Mandatory)][string]$VmxPath, [Parameter(Mandatory)][string]$BackupFile)
+    $full = Resolve-VmxFile -VmxPath $VmxPath
+    $backupFull = Resolve-VmxFile -VmxPath $BackupFile
+    Assert-VmPoweredOff -VmxPath $full
+    $tmp = $full + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    Copy-VerifiedFile -Source $backupFull -Destination $tmp
+    Assert-VmPoweredOff -VmxPath $full
+    [IO.File]::Replace($tmp, $full, [NullString]::Value)
+    if ((Get-FileHash -LiteralPath $full).Hash -ne (Get-FileHash -LiteralPath $backupFull).Hash) { throw 'restored VMX hash differs from backup' }
 }
 
 # ---------------------------------------------------------------- apply
@@ -642,8 +734,10 @@ function Invoke-Apply {
         [switch]$PlainFields
     )
 
-    $vmxFull = (Resolve-Path -LiteralPath $VmxPath).Path
-    if ($vmxFull -notmatch '\.vmx$') { throw "not a .vmx: $vmxFull" }
+    if ($DryRun -and $TestBoot) { throw '-DryRun cannot be combined with -TestBoot' }
+    $vmxFull = Resolve-VmxFile -VmxPath $VmxPath
+    if (-not $DryRun) { Assert-VmPoweredOff -VmxPath $vmxFull }
+    $originalHash = (Get-FileHash -LiteralPath $vmxFull -Algorithm SHA256).Hash
 
     $lines = Read-VmxLines -Path $vmxFull
     if (-not (Get-VmxValue $lines 'virtualHW.version')) {
@@ -692,7 +786,8 @@ function Invoke-Apply {
         $backup = Join-Path $script:BackupDir ('{0}_{1}-{2}.vmx' -f $vmName, $stamp, $n)
         $n++
     }
-    Copy-Item -LiteralPath $vmxFull -Destination $backup -Force
+    Copy-VerifiedFile -Source $vmxFull -Destination $backup
+    if ((Get-FileHash -LiteralPath $backup).Hash -ne $originalHash) { throw 'VMX changed while preparing its backup; nothing applied' }
 
     $keep = @(Get-ChildItem -LiteralPath $script:BackupDir -Filter "$vmName`_*.vmx" | Sort-Object LastWriteTime -Descending)
     if ($keep.Count -gt $script:KeepBackups) {
@@ -702,22 +797,36 @@ function Invoke-Apply {
     foreach ($k in $build.Written.Keys) {
         Set-VmxValue -Lines $lines -Key $k -Value $build.Written[$k]
     }
-    Write-VmxLines -Path $vmxFull -Lines $lines
-
-    $after = Read-VmxLines -Path $vmxFull
-    $findings = Test-VmxMap -Written $build.Written -Lines $after
-    $identityPath = Save-Identity -VmxPath $vmxFull -PerItem $build.PerItem -Ids $Selected
-
+    $findings = Test-VmxMap -Written $build.Written -Lines $lines
+    if (@($findings | Where-Object { $_.Level -eq 'FAIL' }).Count -gt 0) { throw 'planned VMX failed validation; nothing applied' }
+    Assert-VmPoweredOff -VmxPath $vmxFull
+    if ((Get-FileHash -LiteralPath $vmxFull).Hash -ne $originalHash) { throw 'VMX changed before write; nothing applied' }
+    $identityPath = $null
+    $rolledBack = $false
     $boot = $null
-    if ($TestBoot) {
-        $boot = Test-VmBoot -VmxPath $vmxFull
-        if ($boot.Ok -eq $false) {
-            Copy-Item -LiteralPath $backup -Destination $vmxFull -Force
-            $findings.Add([pscustomobject]@{ Level = 'FAIL'; What = ('boot check failed, config rolled back: ' + $boot.Reason) })
-            Write-Trace ("boot check failed {0}, rolled back" -f $vmxFull)
-        } else {
-            Write-Trace ("boot check ok {0}" -f $vmxFull)
+    try {
+        Write-VmxLines -Path $vmxFull -Lines $lines
+        $after = Read-VmxLines -Path $vmxFull
+        $findings = Test-VmxMap -Written $build.Written -Lines $after
+        foreach ($key in $build.Written.Keys) {
+            if ((Get-VmxValue $after $key) -cne [string]$build.Written[$key]) { throw "VMX readback differs for $key" }
         }
+        if (@($findings | Where-Object { $_.Level -eq 'FAIL' }).Count -gt 0) { throw 'written VMX failed validation' }
+        if ($TestBoot) {
+            $boot = Test-VmBoot -VmxPath $vmxFull
+            if ($boot.Status -ne 'passed') {
+                Restore-VmxFile -VmxPath $vmxFull -BackupFile $backup
+                $rolledBack = $true
+                $findings.Add([pscustomobject]@{ Level = 'FAIL'; What = ('boot {0}; VMX rolled back: {1}' -f $boot.Status, $boot.Reason) })
+                Write-Trace ('boot {0}: {1}; VMX rolled back' -f $boot.Status, $vmxFull)
+            } else { Write-Trace ("VM power-on and Tools check passed: $vmxFull") }
+        }
+        if (-not $rolledBack) { $identityPath = Save-Identity -VmxPath $vmxFull -PerItem $build.PerItem -Ids $Selected }
+    } catch {
+        $failure = $_.Exception.Message
+        try { Restore-VmxFile -VmxPath $vmxFull -BackupFile $backup }
+        catch { throw ("apply failed: $failure; automatic rollback blocked or failed: " + $_.Exception.Message + "; backup: $backup") }
+        throw "apply failed; original VMX restored: $failure"
     }
 
     Write-Trace ("apply {0}: {1} keys, {2} items, backup {3}" -f $vmxFull, $build.Written.Count, $Selected.Count, (Split-Path -Leaf $backup))
@@ -731,6 +840,7 @@ function Invoke-Apply {
         Findings = $findings
         Identity = $identityPath
         Boot     = $boot
+        RolledBack = $rolledBack
     }
 }
 
@@ -744,13 +854,19 @@ function Get-BackupList {
 function Invoke-Restore {
     param([Parameter(Mandatory)][string]$VmxPath, [string]$BackupFile)
 
+    $vmxFull = Resolve-VmxFile -VmxPath $VmxPath
+    Assert-VmPoweredOff -VmxPath $vmxFull
     if (-not $BackupFile) {
         $list = @(Get-BackupList -VmxPath $VmxPath)
         if ($list.Count -eq 0) { throw 'no backup for this machine' }
         $BackupFile = $list[0].FullName
     }
-    $vmxFull = (Resolve-Path -LiteralPath $VmxPath).Path
-    Copy-Item -LiteralPath $BackupFile -Destination $vmxFull -Force
+    $BackupFile = Resolve-VmxFile -VmxPath $BackupFile
+    $checkpointDir = Join-Path $script:BackupDir 'restore-checkpoints'
+    if (-not (Test-Path -LiteralPath $checkpointDir)) { New-Item -ItemType Directory -Path $checkpointDir | Out-Null }
+    $checkpoint = Join-Path $checkpointDir ([IO.Path]::GetFileNameWithoutExtension($vmxFull) + '_' + [guid]::NewGuid().ToString('N') + '.vmx')
+    Copy-VerifiedFile -Source $vmxFull -Destination $checkpoint
+    Restore-VmxFile -VmxPath $vmxFull -BackupFile $BackupFile
     Write-Trace ("restore {0} <- {1}" -f $vmxFull, $BackupFile)
     $BackupFile
 }
@@ -772,76 +888,98 @@ function Get-SnapshotNames {
     @($r.Output -split "`r?`n" | Where-Object { $_ -and $_ -notmatch '^Total snapshots' } | ForEach-Object { $_.Trim() })
 }
 
+function Wait-VmPoweredOff {
+    param([string]$VmxPath, [ValidateRange(0, 600)][int]$TimeoutSeconds = 60)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $state = Get-VmRuntimeState -VmxPath $VmxPath
+        if ($state.State -eq 'Stopped' -or (Get-Date) -ge $deadline) { return $state }
+        Start-Sleep -Milliseconds 500
+    } while ($true)
+}
+
 function Test-VmBoot {
-    param([string]$VmxPath, [int]$Seconds = 12)
-
-    $vmrun = Find-Vmrun
-    if (-not $vmrun) { return [pscustomobject]@{ Ok = $null; Reason = 'vmrun not found'; Log = $null } }
-
-    $dir = Split-Path -Parent $VmxPath
-    $log = Join-Path $dir 'vmware.log'
-    $start = (Get-Date).ToUniversalTime().AddSeconds(-2)
-
-    $startOut = & $vmrun -T ws start $VmxPath nogui 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        $reason = ($startOut | ForEach-Object { "$_" }) -join ' '
-        & $vmrun -T ws stop $VmxPath hard 2>&1 | Out-Null
-        return [pscustomobject]@{ Ok = $false; Reason = ('start refused: ' + $reason.Trim()); Log = $log }
+    param(
+        [string]$VmxPath,
+        [ValidateRange(0, 120)][int]$Seconds = 12,
+        [ValidateRange(0, 600)][int]$GuestTimeoutSeconds = 120,
+        [ValidateRange(0, 600)][int]$StopTimeoutSeconds = 60
+    )
+    $full = Resolve-VmxFile -VmxPath $VmxPath
+    $log = Join-Path (Split-Path -Parent $full) 'vmware.log'
+    if (-not (Find-Vmrun)) {
+        return [pscustomobject]@{ Ok = $null; Status = 'not run'; Reason = 'vmrun not found'; Log = $log; Stopped = $false; GuestReady = $false }
     }
-
-    Start-Sleep -Seconds $Seconds
-
-    $running = (& $vmrun -T ws list 2>&1 | ForEach-Object { "$_" }) -match [regex]::Escape($VmxPath)
-    & $vmrun -T ws stop $VmxPath hard 2>&1 | Out-Null
-    Start-Sleep -Seconds 2
-
-    $lines = @()
-    if (Test-Path -LiteralPath $log) {
-        $lines = @(Get-Content -LiteralPath $log | Where-Object {
-            if ($_ -match '^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})') {
-                $stamp = [datetime]::ParseExact($Matches[1], 'yyyy-MM-ddTHH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AssumeUniversal)
-                $stamp -ge $start
-            } else { $false }
-        })
+    Assert-VmPoweredOff -VmxPath $full
+    $started = $false
+    $ready = $false
+    $stopped = $false
+    $status = 'failed'
+    $reason = ''
+    try {
+        $start = Invoke-Vmrun -Arguments @('-T', 'ws', 'start', $full, 'nogui')
+        if ($start.Code -ne 0) { throw ('start refused: ' + $start.Output) }
+        $started = $true
+        if ($Seconds -gt 0) { Start-Sleep -Seconds $Seconds }
+        $deadline = (Get-Date).AddSeconds($GuestTimeoutSeconds)
+        do {
+            $state = Get-VmRuntimeState -VmxPath $full
+            if ($state.State -ne 'Running') { throw ('VM did not remain running: ' + $state.State + ' - ' + $state.Reason) }
+            $tools = Invoke-Vmrun -Arguments @('-T', 'ws', 'checkToolsState', $full)
+            if ($tools.Code -eq 0 -and $tools.Output.Trim() -ieq 'running') { $ready = $true; break }
+            if ((Get-Date) -ge $deadline) { throw 'VMware Tools readiness timed out; guest readiness was not confirmed' }
+            Start-Sleep -Seconds 2
+        } while ($true)
+        $status = 'passed'
+        $reason = 'VM remained running and VMware Tools reported ready; hardware values require a separate guest report'
+    } catch { $reason = $_.Exception.Message }
+    finally {
+        $state = Get-VmRuntimeState -VmxPath $full
+        $stopped = $state.State -eq 'Stopped'
+        if ($started -and -not $stopped) {
+            try {
+                $stop = Invoke-Vmrun -Arguments @('-T', 'ws', 'stop', $full, 'soft')
+                if ($stop.Code -ne 0) { throw ('soft shutdown refused: ' + $stop.Output) }
+                $state = Wait-VmPoweredOff -VmxPath $full -TimeoutSeconds $StopTimeoutSeconds
+                $stopped = $state.State -eq 'Stopped'
+                if (-not $stopped) { throw ('shutdown not confirmed: ' + $state.State + ' - ' + $state.Reason) }
+            } catch {
+                $status = 'failed'
+                $reason += '; ' + $_.Exception.Message + '; no forced power-off was attempted; VMX rollback is blocked until powered off'
+            }
+        }
+        if (-not $stopped) { $status = 'failed' }
     }
-
-    $bad = @($lines | Where-Object { $_ -match 'power on failed|No PCIe slot|failed to reserve|unrecoverable error|MSG_POST_ERROR|msg\.disk\.fileNotFound' })
-    if ($bad.Count -gt 0) {
-        return [pscustomobject]@{ Ok = $false; Reason = (($bad | Select-Object -First 2) -join ' | '); Log = $log }
-    }
-
-    [pscustomobject]@{ Ok = $true; Reason = ('powered on, ran {0}s, stopped' -f $Seconds); Log = $log }
+    [pscustomobject]@{ Ok = ($status -eq 'passed'); Status = $status; Reason = $reason; Log = $log; Stopped = $stopped; GuestReady = $ready }
 }
 
 function Invoke-Batch {
     param(
         [Parameter(Mandatory)][string]$Folder,
         [switch]$Reuse,
-        [switch]$TestBoot
+        [switch]$TestBoot,
+        [switch]$DryRun
     )
-
+    if ($DryRun -and $TestBoot) { throw '-DryRun cannot be combined with -TestBoot' }
     $files = @(Get-ChildItem -LiteralPath $Folder -Filter '*.vmx' -File)
     if ($files.Count -eq 0) { throw "no .vmx in $Folder" }
 
     $rows = New-Object System.Collections.Generic.List[object]
     foreach ($f in $files) {
-        if (Test-VmLocked -VmxPath $f.FullName) {
-            $rows.Add([pscustomobject]@{ Machine = $f.BaseName; Keys = 0; Changed = 0; Checks = 'skipped: running'; Boot = '-' })
-            continue
-        }
         try {
             $ids = @(Get-OptionTable | ForEach-Object { $_.id })
-            $res = Invoke-Apply -VmxPath $f.FullName -Selected $ids -Reuse:$Reuse -TestBoot:$TestBoot
+            $res = Invoke-Apply -VmxPath $f.FullName -Selected $ids -Reuse:$Reuse -TestBoot:$TestBoot -DryRun:$DryRun
             $fails = @($res.Findings | Where-Object { $_.Level -eq 'FAIL' }).Count
             $rows.Add([pscustomobject]@{
                 Machine = $f.BaseName
+                Mode    = if ($DryRun) { 'planned' } elseif ($res.RolledBack) { 'rolled back' } else { 'applied' }
                 Keys    = $res.Written.Count
                 Changed = @($res.Diff).Count
-                Checks  = $fails
-                Boot    = if ($res.Boot) { if ($res.Boot.Ok) { 'ok' } else { 'rolled back' } } else { '-' }
+                Checks  = if ($DryRun) { 'not run' } else { $fails }
+                Boot    = if ($res.Boot) { $res.Boot.Status } else { 'not run' }
             })
         } catch {
-            $rows.Add([pscustomobject]@{ Machine = $f.BaseName; Keys = 0; Changed = 0; Checks = $_.Exception.Message; Boot = '-' })
+            $rows.Add([pscustomobject]@{ Machine = $f.BaseName; Mode = 'blocked'; Keys = 0; Changed = 0; Checks = $_.Exception.Message; Boot = 'not run' })
         }
     }
     ,$rows
@@ -953,6 +1091,8 @@ function Show-VmhwidGui {
     $btnStart = New-Btn 'Start VM' 8 8
     $btnStop = New-Btn 'Stop VM' 136 8
     $btnDelVm = New-Btn 'Delete VM' 264 8
+    $btnDelVm.Enabled = $false
+    $tip.SetToolTip($btnDelVm, 'Disabled until deletion of a dedicated VM directory can be verified safely.')
     $btnFolder = New-Btn 'Open folder' 392 8
     $btnSnap = New-Btn 'Del snapshots' 520 8
     $btnClone = New-Btn 'Clones' 648 8 140 26
@@ -1030,12 +1170,9 @@ function Show-VmhwidGui {
     }
 
     $needVmx = {
-        if (-not $txtPath.Text -or -not (Test-Path -LiteralPath $txtPath.Text)) {
-            [void][System.Windows.Forms.MessageBox]::Show('pick a .vmx first', 'VMHWID')
-            return $false
-        }
-        if ((Test-VmLocked -VmxPath $txtPath.Text) -and -not $Force) {
-            [void][System.Windows.Forms.MessageBox]::Show('machine is running - shut it down first (lck folder present)', 'VMHWID')
+        try { $null = Resolve-VmxFile -VmxPath $txtPath.Text }
+        catch {
+            [void][System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'pick a valid .vmx')
             return $false
         }
         return $true
@@ -1105,12 +1242,11 @@ function Show-VmhwidGui {
 
     $btnBoot.Add_Click({
         if (-not (& $needVmx)) { return }
-        $status.Text = 'powering on headless, watching the log...'
+        $status.Text = 'checking VM power-on, Tools readiness, and soft shutdown...'
         $form.Refresh()
         try {
             $b = Test-VmBoot -VmxPath $txtPath.Text
-            if ($b.Ok) { $status.Text = 'boot ok - ' + $b.Reason }
-            else { $status.Text = 'boot FAILED - ' + $b.Reason }
+            $status.Text = ('boot {0} - {1}' -f $b.Status, $b.Reason)
         } catch { $status.Text = $_.Exception.Message }
     })
 
@@ -1169,10 +1305,7 @@ function Show-VmhwidGui {
         $status.Text = 'snapshots dropped: {0}' -f $snaps.Count
     })
     $btnDelVm.Add_Click({
-        if (-not $txtPath.Text) { return }
-        if ([System.Windows.Forms.MessageBox]::Show('delete the machine and its folder?', 'VMHWID', 'YesNo') -ne 'Yes') { return }
-        $dir = Split-Path -Parent $txtPath.Text
-        try { Remove-Item -LiteralPath $dir -Recurse -Force; $status.Text = 'deleted ' + $dir; $txtPath.Text = '' } catch { $status.Text = $_.Exception.Message }
+        $status.Text = 'VM deletion is disabled until directory ownership and file scope are verified.'
     })
     $btnClone.Add_Click({
         if (-not $txtPath.Text) { return }
@@ -1191,6 +1324,21 @@ function Invoke-SelfTest {
     $tmpDir = Join-Path $env:TEMP ('vmhwid_' + (Get-Random))
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
     $vmx = Join-Path $tmpDir 'selftest.vmx'
+    $oldBackupDir = $script:BackupDir
+    $oldProfileDir = $script:ProfileDir
+    $oldLogFile = $script:LogFile
+    $script:BackupDir = Join-Path $tmpDir 'backup'
+    $script:ProfileDir = Join-Path $tmpDir 'profiles'
+    $script:LogFile = Join-Path $tmpDir 'selftest.log'
+    New-Item -ItemType Directory -Path $script:BackupDir, $script:ProfileDir -Force | Out-Null
+    # SelfTest only edits this generated file. It never controls an actual VM.
+    function Get-VmRuntimeState {
+        param([string]$VmxPath)
+        $full = Resolve-VmxFile -VmxPath $VmxPath
+        if (-not $full.Equals($vmx, [StringComparison]::OrdinalIgnoreCase)) { throw 'SelfTest attempted to access an external VM' }
+        [pscustomobject]@{ State = 'Stopped'; Reason = 'simulated state of generated selftest fixture'; Vmx = $full }
+    }
+    try {
 
     $seed = @(
         '.encoding = "windows-1252"',
@@ -1213,6 +1361,7 @@ function Invoke-SelfTest {
         'usb.present = "TRUE"'
     )
     [System.IO.File]::WriteAllLines($vmx, $seed, (New-Object System.Text.UTF8Encoding($false)))
+    $seedHash = (Get-FileHash -LiteralPath $vmx).Hash
 
     $table = Get-OptionTable
     $itemIds = @($table | ForEach-Object { $_.id })
@@ -1259,7 +1408,7 @@ function Invoke-SelfTest {
     # restore
     Invoke-Restore -VmxPath $vmx -BackupFile $first.Backup | Out-Null
     $back = Read-VmxLines -Path $vmx
-    $checks['restore exact'] = (Get-VmxValue $back 'uuid.bios') -eq '56 4d 11 22 33 44 55 66-77 88 99 aa bb cc dd ee'
+    $checks['restore exact'] = (Get-FileHash -LiteralPath $vmx).Hash -eq $seedHash
 
     $fail = 0
     foreach ($k in $checks.Keys) {
@@ -1272,12 +1421,15 @@ function Invoke-SelfTest {
     'items written            {0}' -f ($itemIds.Count - $skipped.Count)
     if ($skipped.Count -gt 0) { 'skipped: ' + (($skipped | ForEach-Object { $_.Id }) -join ', ') }
 
-    Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
-    Get-ChildItem -LiteralPath $script:BackupDir -Filter 'selftest_*.vmx' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-    Get-ChildItem -LiteralPath $script:ProfileDir -Filter 'selftest*' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    'selftest artifacts retained: ' + $tmpDir
 
     if ($fail -gt 0) { throw ('selftest: {0} failed' -f $fail) }
     'selftest: pass'
+    } finally {
+        $script:BackupDir = $oldBackupDir
+        $script:ProfileDir = $oldProfileDir
+        $script:LogFile = $oldLogFile
+    }
 }
 
 # ---------------------------------------------------------------- entry
@@ -1288,8 +1440,9 @@ if ($SelfTest) {
 }
 
 if ($Folder) {
-    $rows = Invoke-Batch -Folder $Folder -Reuse:$Keep -TestBoot:$TestBoot
+    $rows = Invoke-Batch -Folder $Folder -Reuse:$Keep -TestBoot:$TestBoot -DryRun:$DryRun
     $rows | Format-Table -AutoSize
+    if (@($rows | Where-Object { $_.Mode -eq 'blocked' -or $_.Mode -eq 'rolled back' }).Count -gt 0) { throw 'batch contains blocked or rolled-back operations; see results above' }
     return
 }
 
@@ -1316,7 +1469,8 @@ if ($Apply) {
     $fails = @($res.Findings | Where-Object { $_.Level -eq 'FAIL' })
     'checks   : {0} fail, {1} warn' -f $fails.Count, @($res.Findings | Where-Object { $_.Level -eq 'WARN' }).Count
     foreach ($f in $res.Findings) { '  {0}  {1}' -f $f.Level, $f.What }
-    if ($res.Boot) { 'boot     : {0}' -f $(if ($res.Boot.Ok) { 'ok - ' + $res.Boot.Reason } else { 'FAILED - ' + $res.Boot.Reason }) }
+    if ($res.Boot) { 'boot     : {0} - {1}' -f $res.Boot.Status, $res.Boot.Reason }
+    if ($fails.Count -gt 0) { throw 'apply did not complete successfully; see checks above' }
     return
 }
 

@@ -1,4 +1,31 @@
 VMHWID - VMware hardware profile randomiser
+Host safety stage 1 - 2026-10-29
+-------------------------------
+Apply and Restore now check the target VM through vmrun, VMware processes,
+suspend state, and remaining locks. Unknown state blocks writes. The legacy
+-Force switch does not bypass these checks. Start the HOST tool elevated if
+Windows does not allow it to read a VMware process command line.
+
+Folder mode now supports -DryRun and labels its rows planned. Combining
+-DryRun with -TestBoot is rejected. Delete VM is temporarily disabled.
+
+Backups and restores are SHA256-verified. Restore preserves a separate
+pre-restore checkpoint. Boot checks wait for VMware Tools and request only
+soft shutdown; an unconfirmed shutdown blocks VMX rollback. A successful
+Tools check is not a verification of the hardware values inside Windows.
+Profiles are saved after a successful boot check, not before it.
+
+Checks:
+  powershell -NoProfile -ExecutionPolicy Bypass -File VMHWID.ps1 -SelfTest
+  powershell -NoProfile -ExecutionPolicy Bypass -File tests\HostSafety.Tests.ps1
+SelfTest isolates its generated VMX, profiles, and backups and retains its
+test artifacts. The regression suite uses generated fixtures and mock VM
+control; its CLI checks only use read-only host queries and generated VMX.
+
+Live host/guest apply-reboot-restore acceptance is still pending.
+See ROADMAP.md and docs\checkpoints\host-safety-stage-1.md for current status.
+
+Historical feature notes below (not all are current acceptance results):
 v0.5   path G:\VM HWID   host tool verified against Workstation 17 (build 25388281)
 ================================================
 
