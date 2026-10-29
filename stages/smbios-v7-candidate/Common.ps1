@@ -1,0 +1,239 @@
+$V7Store = Join-Path $env:ProgramData 'VMHWID\smbios-v7-candidate'
+$V7ServiceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\hwsmbios'
+$V7Destination = Join-Path $env:SystemRoot 'System32\drivers\hwsmbios.sys'
+$V7StatusNames = @('Size','ApiVersion','BuildId','ConfigFlags','ConfigStatus','FirmwareStatus','CacheStatus','BiosKeyStatus','FirmwareStructuresChanged','FirmwareFieldsChanged','CacheStructuresChanged','CacheFieldsChanged','BiosValuesWritten','FirmwareInputLength','FirmwareOutputLength','CacheWriteStatus','CacheInputLength','CacheOutputLength','AnchorKind','Reserved')
+$V7ProfileNames = @('SmbiosVendor','SmbiosProduct','SmbiosSerial','SmbiosBoardVendor','SmbiosBoardProduct','SmbiosBoardSerial','SmbiosBoardVer','SmbiosBiosVendor','SmbiosBiosVer')
+
+function Assert-V7Guest {
+    param([switch]$Unmodified)
+    $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+    $model = $cs.Manufacturer -eq 'VMware, Inc.' -and $cs.Model -match 'VMware'
+    if ($Unmodified -and -not $model) { throw 'Expected a clean VMware guest. No installation performed.' }
+    if (-not $model) {
+        $pci = @(Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { $_.PNPDeviceID -like 'PCI\VEN_15AD*' })
+        if ($pci.Count -eq 0) { throw 'VMware guest hardware was not identified.' }
+    }
+    if (-not [Environment]::Is64BitOperatingSystem) { throw 'This candidate requires an x64 guest.' }
+}
+
+function Assert-V7Admin {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $wp = New-Object Security.Principal.WindowsPrincipal($id)
+    if (-not $wp.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run PowerShell as administrator INSIDE the test guest.' }
+}
+
+function Read-V7BuildInfo {
+    param([string]$Path)
+    $b = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($b.SchemaVersion -ne 1 -or $b.ApiVersion -ne 1 -or $b.BuildId -ne 7001 -or $b.Driver.File -cne 'hwsmbios.sys' -or
+        $b.Driver.Sha256 -notmatch '^[0-9A-Fa-f]{64}$' -or $b.Driver.SignerThumbprint -notmatch '^[0-9A-Fa-f]{40}$') {
+        throw 'Unsupported or incomplete build-info.json.'
+    }
+    return $b
+}
+
+function Read-V7Profile {
+    param([string]$Path)
+    $p = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (@($p.PSObject.Properties).Count -ne $V7ProfileNames.Count) { throw 'Expected exactly nine profile fields.' }
+    foreach ($n in $V7ProfileNames) {
+        $v = $p.PSObject.Properties[$n]
+        if ($null -eq $v -or $v.Value -isnot [string] -or $v.Value -notmatch '^[\x20-\x7E]{1,63}$') { throw "Invalid profile field: $n" }
+    }
+    return $p
+}
+
+function Assert-V7Hash {
+    param([string]$Path,[string]$Expected)
+    if ($Expected -notmatch '^[0-9A-Fa-f]{64}$') { throw 'Expected hash is invalid.' }
+    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash
+    if ($actual -ine $Expected) { throw "Driver SHA256 mismatch: $actual" }
+}
+
+function Initialize-V7Native {
+    if ('VMHWIDV7Native' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class VMHWIDV7Native {
+ [DllImport("kernel32.dll", SetLastError=true)]
+ public static extern bool GetFirmwareType(out uint firmwareType);
+ [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+ public static extern IntPtr CreateFileW(string name,uint access,uint share,IntPtr sec,uint disposition,uint flags,IntPtr template);
+ [DllImport("kernel32.dll", SetLastError=true)]
+ public static extern bool DeviceIoControl(IntPtr handle,uint code,IntPtr input,uint inputSize,byte[] output,uint outputSize,out uint returned,IntPtr overlapped);
+ [DllImport("kernel32.dll", SetLastError=true)]
+ public static extern bool CloseHandle(IntPtr handle);
+}
+'@
+}
+
+function Assert-V7BootEnvironment {
+    Initialize-V7Native
+    $firmware = [uint32]0
+    if (-not [VMHWIDV7Native]::GetFirmwareType([ref]$firmware) -or $firmware -ne 1) { throw 'This candidate requires BIOS firmware; no firmware settings were changed.' }
+    $bcd = @(& "$env:SystemRoot\System32\bcdedit.exe" /enum '{current}' 2>&1)
+    if ($LASTEXITCODE -ne 0 -or ($bcd -join "`n") -notmatch '(?im)^\s*testsigning\s+(Yes|On|\u0414\u0430)\s*$') { throw 'Enable TESTSIGNING and reboot this guest before installation.' }
+    $dg = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+    if ($null -eq $dg -or $dg.VirtualizationBasedSecurityStatus -ne 0) { throw 'This candidate is only being tested while VBS is not running.' }
+}
+
+function Invoke-V7Sc {
+    param([string[]]$Arguments,[scriptblock]$Runner)
+    if ($null -eq $Runner) {
+        $Runner = { param($a) $o = @(& "$env:SystemRoot\System32\sc.exe" @a 2>&1); [pscustomobject]@{ExitCode=$LASTEXITCODE;Output=$o} }
+    }
+    $r = & $Runner $Arguments
+    if ($null -eq $r -or $null -eq $r.PSObject.Properties['ExitCode']) { throw 'Invalid native service command result.' }
+    $r.Output | ForEach-Object { Write-Host $_ }
+    if ($r.ExitCode -ne 0) { throw "sc.exe failed ($($r.ExitCode)); no automatic restart or live unload was performed." }
+}
+
+function Write-V7Json {
+    param([string]$Path,$Data,[switch]$CreateOnly)
+    if ($CreateOnly -and (Test-Path -LiteralPath $Path)) { throw "Refusing to overwrite immutable evidence: $Path" }
+    $tmp = $Path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    [IO.File]::WriteAllText($tmp,($Data | ConvertTo-Json -Depth 12),(New-Object Text.UTF8Encoding($false)))
+    if (Test-Path -LiteralPath $Path) { [IO.File]::Replace($tmp,$Path,[NullString]::Value) } else { [IO.File]::Move($tmp,$Path) }
+}
+
+function Save-V7State {
+    param([string]$Name,$State)
+    $State.UpdatedUtc = [datetime]::UtcNow.ToString('o')
+    $event = Join-Path $V7Store ('event-' + [datetime]::UtcNow.Ticks + '-' + [guid]::NewGuid().ToString('N') + '.json')
+    Write-V7Json -Path $event -Data $State -CreateOnly
+    Write-V7Json -Path (Join-Path $V7Store $Name) -Data $State
+}
+
+function Get-V7Points {
+    $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+    $bios = Get-CimInstance Win32_BIOS -ErrorAction Stop
+    $boards = @(Get-CimInstance Win32_BaseBoard -ErrorAction Stop)
+    if ($boards.Count -ne 1) { throw 'Expected exactly one BaseBoard instance.' }
+    $bb=$boards[0]
+    $csp=Get-CimInstance Win32_ComputerSystemProduct -ErrorAction Stop
+    $os=Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+    $macs=@(Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter = True' -ErrorAction Stop | Where-Object {$_.MACAddress} | ForEach-Object {([string]$_.MACAddress).ToUpperInvariant()} | Sort-Object)
+    [pscustomobject]@{BootUtc=$os.LastBootUpTime.ToUniversalTime().ToString('o');Points=[ordered]@{
+        'system.manufacturer'=[string]$cs.Manufacturer;'system.model'=[string]$cs.Model
+        'bios.manufacturer'=[string]$bios.Manufacturer;'bios.serial'=[string]$bios.SerialNumber;'bios.version'=[string]$bios.SMBIOSBIOSVersion
+        'board.manufacturer'=[string]$bb.Manufacturer;'board.product'=[string]$bb.Product;'board.serial'=[string]$bb.SerialNumber;'board.version'=[string]$bb.Version
+        'system.uuid'=[string]$csp.UUID;'net.macs'=$macs -join ','
+    }}
+}
+
+function Get-V7Expected {
+    param($Profile,$Before)
+    [ordered]@{
+        'system.manufacturer'=$Profile.SmbiosVendor;'system.model'=$Profile.SmbiosProduct
+        'bios.manufacturer'=$Profile.SmbiosBiosVendor;'bios.serial'=$Profile.SmbiosSerial;'bios.version'=$Profile.SmbiosBiosVer
+        'board.manufacturer'=$Profile.SmbiosBoardVendor;'board.product'=$Profile.SmbiosBoardProduct;'board.serial'=$Profile.SmbiosBoardSerial;'board.version'=$Profile.SmbiosBoardVer
+        'system.uuid'=$Before.Points['system.uuid'];'net.macs'=$Before.Points['net.macs']
+    }
+}
+
+function ConvertTo-V7Map {
+    param($Value)
+    $m=[ordered]@{}
+    foreach($p in $Value.PSObject.Properties){$m[$p.Name]=[string]$p.Value}
+    return $m
+}
+
+function Compare-V7Points {
+    param($Expected,$Actual)
+    foreach($k in $Expected.Keys){[pscustomobject]@{Point=$k;Expected=[string]$Expected[$k];Actual=[string]$Actual[$k];Match=[string]$Expected[$k] -ceq [string]$Actual[$k]}}
+}
+
+function Read-V7StatusBuffer {
+    param([byte[]]$Buffer,[uint32]$Returned)
+    if($null -eq $Buffer -or $Buffer.Length -lt 80 -or $Returned -ne 80){throw 'Driver status must return exactly 80 bytes.'}
+    $r=[ordered]@{}
+    for($i=0;$i -lt $V7StatusNames.Count;$i++){$r[$V7StatusNames[$i]]=[BitConverter]::ToUInt32($Buffer,$i*4)}
+    if($r.Size -ne 80 -or $r.ApiVersion -ne 1 -or $r.BuildId -ne 7001){throw 'Loaded driver API/build identity mismatch.'}
+    return [pscustomobject]$r
+}
+
+function Get-V7StatusFailures {
+    param($Status)
+    $bad=New-Object System.Collections.Generic.List[string]
+    if($null -eq $Status){$bad.Add('driver.statusUnavailable');return ,$bad.ToArray()}
+    if($Status.Size -ne 80 -or $Status.ApiVersion -ne 1 -or $Status.BuildId -ne 7001){$bad.Add('driver.loadedIdentity')}
+    if($Status.ConfigFlags -ne 511 -or $Status.ConfigStatus -ne 0){$bad.Add('driver.config')}
+    if($Status.FirmwareStatus -ne 0){$bad.Add('driver.firmwareStatus')}
+    if($Status.BiosKeyStatus -ne 0){$bad.Add('driver.biosKeyStatus')}
+    if($Status.FirmwareInputLength -le 0 -or $Status.FirmwareOutputLength -le 0 -or $Status.FirmwareOutputLength -gt $Status.FirmwareInputLength){$bad.Add('driver.firmwareBounds')}
+    if($Status.CacheStatus -eq 0){
+        if($Status.CacheWriteStatus -ne 0){$bad.Add('driver.cacheWriteStatus')}
+        if($Status.CacheInputLength -le 0 -or $Status.CacheOutputLength -le 0 -or $Status.CacheOutputLength -gt $Status.CacheInputLength){$bad.Add('driver.cacheBounds')}
+    } elseif([uint64]$Status.CacheStatus -notin @(0xC0000034L,0xC000003AL,0xC0000225L)){$bad.Add('driver.cacheStatus')}
+    return ,$bad.ToArray()
+}
+
+function Invoke-V7DriverStatus {
+    param([switch]$ProbeUnsupported)
+    Initialize-V7Native
+    $h=[VMHWIDV7Native]::CreateFileW('\\.\HwSmbios',[uint32]0x80000000L,3,[IntPtr]::Zero,3,0,[IntPtr]::Zero)
+    if($h -eq [IntPtr]::Zero -or $h.ToInt64() -eq -1){throw ('Cannot open driver control device: '+[Runtime.InteropServices.Marshal]::GetLastWin32Error())}
+    try {
+        $out=New-Object byte[] 80;$returned=[uint32]0
+        $ok=[VMHWIDV7Native]::DeviceIoControl($h,[uint32]0x80106004L,[IntPtr]::Zero,0,$out,80,[ref]$returned,[IntPtr]::Zero)
+        if(-not $ok){throw ('Status IOCTL failed: '+[Runtime.InteropServices.Marshal]::GetLastWin32Error())}
+        $status=Read-V7StatusBuffer -Buffer $out -Returned $returned
+        $probes=New-Object System.Collections.Generic.List[object]
+        # Identity was established before sending the legacy repatch code.
+        if($ProbeUnsupported){
+            foreach($probe in @(@{Code=0x80106008L;Expected=1;Name='unknown';Length=80},@{Code=0x80102000L;Expected=50;Name='legacy-repatch';Length=80},@{Code=0x80106004L;Expected=122;Name='short-status-buffer';Length=79})){
+                $returned=[uint32]0
+                $ok=[VMHWIDV7Native]::DeviceIoControl($h,[uint32]$probe.Code,[IntPtr]::Zero,0,$out,[uint32]$probe.Length,[ref]$returned,[IntPtr]::Zero)
+                $errorCode=if($ok){0}else{[Runtime.InteropServices.Marshal]::GetLastWin32Error()}
+                $probes.Add([pscustomobject]@{Name=$probe.Name;Success=$ok;Returned=$returned;Error=$errorCode;ExpectedError=$probe.Expected;Passed=(Test-V7ProbeResult -Success $ok -Returned $returned -ErrorCode $errorCode -ExpectedError $probe.Expected)})
+            }
+        }
+        return [pscustomobject]@{Status=$status;Probes=@($probes.ToArray());UnsupportedProbesRequested=[bool]$ProbeUnsupported}
+    } finally {$null=[VMHWIDV7Native]::CloseHandle($h)}
+}
+
+function Test-V7ProbeResult {
+    param([bool]$Success,[uint32]$Returned,[int]$ErrorCode,[int]$ExpectedError)
+    return -not $Success -and $Returned -eq 0 -and $ErrorCode -eq $ExpectedError
+}
+
+function Normalize-V7DriverPath {
+    param([string]$Path)
+    $p=$Path.Trim('"')
+    if($p.StartsWith('\??\',[StringComparison]::OrdinalIgnoreCase)){$p=$p.Substring(4)}
+    if($p.StartsWith('\SystemRoot\',[StringComparison]::OrdinalIgnoreCase)){$p=Join-Path $env:SystemRoot $p.Substring(12)}
+    return [IO.Path]::GetFullPath($p)
+}
+
+function Assert-V7OwnedService {
+    param($Configuration)
+    if($null -eq $Configuration -or $Configuration.Type -ne 1 -or (Normalize-V7DriverPath $Configuration.ImagePath) -ine $V7Destination){throw 'Service ownership/configuration mismatch.'}
+}
+
+function Read-V7InstallState {
+    $s=Get-Content -LiteralPath (Join-Path $V7Store 'install-state.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if($s.SchemaVersion -ne 1 -or $s.Build.ApiVersion -ne 1 -or $s.Build.BuildId -ne 7001 -or $s.Destination -ine $V7Destination -or $s.DriverSha256 -notmatch '^[0-9A-Fa-f]{64}$' -or $s.BeforeServicePresent -ne $false -or $s.BeforeFilePresent -ne $false){throw 'Installation ownership state is invalid.'}
+    if(@($s.Before.Points.PSObject.Properties).Count -ne 11 -or @($s.Expected.PSObject.Properties).Count -ne 11){throw 'Incomplete baseline/expected point schema.'}
+    return $s
+}
+
+function Get-V7RecoveryFailures {
+    param($Rows,[string]$BootUtc,[string]$RequestedBootUtc,$Service,$Configuration,[string]$Hash,[string]$ExpectedHash,[bool]$CleanupStarted)
+    $bad=New-Object System.Collections.Generic.List[string]
+    if(@($Rows).Count -ne 11){$bad.Add('baseline.pointCount')}
+    foreach($r in $Rows){if(-not $r.Match){$bad.Add($r.Point)}}
+    if([datetime]$BootUtc -le [datetime]$RequestedBootUtc){$bad.Add('newBootRequired')}
+    if(($null -eq $Service -and -not $CleanupStarted) -or ($null -ne $Service -and $Service.State -ne 'Stopped')){$bad.Add('driver.mustBeStopped')}
+    if(($null -eq $Service -and -not $CleanupStarted) -or ($null -ne $Service -and $Service.StartMode -ne 'Disabled')){$bad.Add('driver.mustBeDisabled')}
+    if(($null -eq $Configuration -and -not $CleanupStarted) -or ($null -ne $Configuration -and ($Configuration.Start -ne 4 -or $Configuration.Type -ne 1))){$bad.Add('driver.configuration')}
+    if(($Hash -eq '' -and -not $CleanupStarted) -or ($Hash -ne '' -and $Hash -ine $ExpectedHash)){$bad.Add('driver.sha256')}
+    return ,$bad.ToArray()
+}
+
+function Assert-V7CleanupArchive {
+    param([string]$ArchivePath,[string]$ExpectedHash,[bool]$FullyAbsent)
+    # A failed install may not have reached the archive copy. No archive is
+    # needed only when service, key AND destination file are already absent.
+    if(-not $FullyAbsent){Assert-V7Hash -Path $ArchivePath -Expected $ExpectedHash}
+}

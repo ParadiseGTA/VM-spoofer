@@ -1,0 +1,11 @@
+{
+  "SmbiosVendor": "LAB-SYSTEM",
+  "SmbiosProduct": "LAB-PC",
+  "SmbiosSerial": "LABSYS000001",
+  "SmbiosBoardVendor": "LAB-BOARD-VENDOR",
+  "SmbiosBoardProduct": "LAB-BOARD-MODEL",
+  "SmbiosBoardSerial": "LABBOARD000001",
+  "SmbiosBoardVer": "1.0",
+  "SmbiosBiosVendor": "LAB-BIOS-VENDOR",
+  "SmbiosBiosVer": "7.0"
+}

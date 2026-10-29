@@ -1,0 +1,16 @@
+[
+  {
+    "mode": "checked",
+    "compile_exit": 0,
+    "run_exit": 0,
+    "stdout": "ANCHOR RESULT: 551 checks, zero failures; historical EPS and 248 checksum/signature mutations, guard pages.\n",
+    "stderr": ""
+  },
+  {
+    "mode": "asan",
+    "compile_exit": 0,
+    "run_exit": 0,
+    "stdout": "ANCHOR RESULT: 551 checks, zero failures; historical EPS and 248 checksum/signature mutations, guard pages.\n",
+    "stderr": ""
+  }
+]

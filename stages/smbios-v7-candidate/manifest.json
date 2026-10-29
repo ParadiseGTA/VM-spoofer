@@ -1,0 +1,132 @@
+{
+  "name": "smbios-v7-candidate",
+  "status": "host-built-and-tested; guest-plan-and-acceptance-pending",
+  "api_version": 1,
+  "build_id": 7001,
+  "driver_sha256": "41778153984870CB00B18055172A858F6C34A73AC8A8A2ACCFE3C5BDE02D7E47",
+  "fixture": "synthetic distinct manufacturer/product fields, not a real PC catalog",
+  "validation": {
+    "guest_script_checks": 40,
+    "core_checked_and_asan_assertions_each": 2439339,
+    "core_mutation_cases_each": 6000,
+    "anchor_checked_and_asan_checks_each": 551,
+    "independent_review": "completed; documented physical-memory and global-atomicity limits remain"
+  },
+  "files": [
+    {
+      "path": "build-info.json",
+      "bytes": 2035,
+      "sha256": "6dd2958af108cb3cba4eab8296d3c98e322a805aeaf0138a661c72a046f165fe"
+    },
+    {
+      "path": "Build.ps1",
+      "bytes": 5209,
+      "sha256": "a5b025cb94480800bafb0f2fd1167e30d73c49a6b1e9e127658c68120f9682c9"
+    },
+    {
+      "path": "Common.ps1",
+      "bytes": 14621,
+      "sha256": "a0a8779ab26e28c6edc63827c8edcc10b5b168e4050376ca9293755fee113837"
+    },
+    {
+      "path": "core/hws_table.c",
+      "bytes": 13566,
+      "sha256": "883ea3560e7e8f944401b217ddcf84df9b1dfb385a98d80f97570411147e6f0e"
+    },
+    {
+      "path": "core/hws_table.h",
+      "bytes": 3003,
+      "sha256": "315ed691a5041a401df594ad9185c4ebe2049e291c48d9274b38515ae6d147de"
+    },
+    {
+      "path": "core/README.md",
+      "bytes": 2830,
+      "sha256": "b3af105a34adcc45b55c225122c98f3c1b5c741eca98c25bab4be45d13762673"
+    },
+    {
+      "path": "hws_anchor.h",
+      "bytes": 2377,
+      "sha256": "5b8467bf134a9626291ab77cdfbf831005b1cc4a2018052531638ec12c4009d1"
+    },
+    {
+      "path": "hws_status.h",
+      "bytes": 884,
+      "sha256": "5986085c987d3ed1338a2d91022d86e283b8f4f0309b5c09f1fe6e3f55560f49"
+    },
+    {
+      "path": "hwsmbios.c",
+      "bytes": 16041,
+      "sha256": "d2a1f8bf7afcb31dd772414b763b42c804dba0bd078334186baccf3b206082ba"
+    },
+    {
+      "path": "hwsmbios.sys",
+      "bytes": 32648,
+      "sha256": "41778153984870cb00b18055172a858f6c34a73ac8a8a2accfe3c5bde02d7e47"
+    },
+    {
+      "path": "Install.ps1",
+      "bytes": 4380,
+      "sha256": "edc7e884396e0d51582c33022a4786737f40f1362a557c8cc4e15cd542d4bbb5"
+    },
+    {
+      "path": "profile.json",
+      "bytes": 319,
+      "sha256": "24570898ec91b401b4c254b03155ecd991819083b23ee979bc0f46830e333ef5"
+    },
+    {
+      "path": "README.md",
+      "bytes": 7255,
+      "sha256": "6640db89c6025fdcde8b6d44bd503c373e28927d21d9604c7713d3dc12602bc7"
+    },
+    {
+      "path": "Recovery.ps1",
+      "bytes": 7147,
+      "sha256": "39c413e502fe18a47cd8fed51b161880de00ad464e00067e0bf740fc67965566"
+    },
+    {
+      "path": "tests/anchor-results.json",
+      "bytes": 435,
+      "sha256": "70c2d85f0e54de5e37bfcfdcd1e883b6ac40c32e7d56cf209020d85b3b5a7558"
+    },
+    {
+      "path": "tests/anchor_run.py",
+      "bytes": 1758,
+      "sha256": "f5c202451e3488d7fa378b4f0eb5f0fea4804be09470be0f772c50a9c08823d3"
+    },
+    {
+      "path": "tests/anchor_tests.c",
+      "bytes": 3673,
+      "sha256": "410f80c48138a823acd137a31b7044ba431e9dfc56d775c06fe51d7c14d26f01"
+    },
+    {
+      "path": "tests/core-results.json",
+      "bytes": 1219,
+      "sha256": "702f0397134f1e5ec9b120be2b68f111bfa92a31a414ef2d3d1032a4edd4441b"
+    },
+    {
+      "path": "tests/core_run.py",
+      "bytes": 2032,
+      "sha256": "ee16c2ab2fbc6da9a916fa0cae41817f4799b81e66aee25e0b7ac59966c2c99b"
+    },
+    {
+      "path": "tests/core_tests.c",
+      "bytes": 15698,
+      "sha256": "170f1cad2fcc0a48fac62850d052f4ac6a6db587e3bc0079f9c3d5f6c210949d"
+    },
+    {
+      "path": "tests/guest-results.json",
+      "bytes": 4526,
+      "sha256": "fe1d292e0e2eaa4ececb835d759466872ccbc5fc85dd68000eeb38a5ab7ca2f4"
+    },
+    {
+      "path": "tests/GuestScripts.Tests.ps1",
+      "bytes": 11950,
+      "sha256": "dcc5651f6915990ba13e6cb144a296eb2f705152d47ed9c9c7c4cda61887ba79"
+    },
+    {
+      "path": "Verify.ps1",
+      "bytes": 3549,
+      "sha256": "8efbcb70eaa7f15bcfd45904403fde31a90987045aaf1d014762f5143b57d609"
+    }
+  ]
+}
