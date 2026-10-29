@@ -200,15 +200,39 @@ function Test-V7ProbeResult {
 
 function Normalize-V7DriverPath {
     param([string]$Path)
-    $p=$Path.Trim('"')
-    if($p.StartsWith('\??\',[StringComparison]::OrdinalIgnoreCase)){$p=$p.Substring(4)}
+    if([string]::IsNullOrWhiteSpace($Path)){throw 'Empty service ImagePath.'}
+    $p=$Path.Trim()
+    if($p.StartsWith('"') -and $p.EndsWith('"')){$p=$p.Substring(1,$p.Length-2)}
+    if($p.Contains('"') -or $p.Contains('/') -or $p -match '(^|\\)\.{1,2}(\\|$)') {throw 'Unsupported service ImagePath syntax.'}
+    if($p.StartsWith('\??\',[StringComparison]::OrdinalIgnoreCase)){$p=$p.Substring(4);if($p -notmatch '^[A-Za-z]:\\'){throw 'NT-prefixed service path must contain an absolute DOS path.'}}
     if($p.StartsWith('\SystemRoot\',[StringComparison]::OrdinalIgnoreCase)){$p=Join-Path $env:SystemRoot $p.Substring(12)}
+    elseif($p.StartsWith('%SystemRoot%\',[StringComparison]::OrdinalIgnoreCase)){$p=Join-Path $env:SystemRoot $p.Substring(13)}
+    elseif($p -match '^System32\\drivers\\[A-Za-z0-9_-]+\.sys$'){$p=Join-Path $env:SystemRoot $p}
+    if($p -notmatch '^[A-Za-z]:\\' -or $p.Substring(2).Contains(':') -or $p -match '[\s.]$'){throw 'Service ImagePath must be an absolute drive path or a supported SystemRoot driver path.'}
     return [IO.Path]::GetFullPath($p)
 }
 
 function Assert-V7OwnedService {
     param($Configuration)
     if($null -eq $Configuration -or $Configuration.Type -ne 1 -or (Normalize-V7DriverPath $Configuration.ImagePath) -ine $V7Destination){throw 'Service ownership/configuration mismatch.'}
+}
+
+function Assert-V7ResumeState {
+    param($State,$Initial,$Build,$Profile,$Now,$Service,$Configuration,$Parameters)
+    if($State.Stage -notin @('parameters-verified','staged-reboot-required')){throw 'This installation stage cannot be resumed; inspect or recover it.'}
+    if($Initial.Stage -ne 'preparing' -or $Initial.SchemaVersion -ne 1 -or $Initial.BeforeServicePresent -ne $false -or $Initial.BeforeFilePresent -ne $false -or $Initial.CreatedUtc -cne $State.CreatedUtc){throw 'Immutable initial installation identity mismatch.'}
+    foreach($record in @($State,$Initial)){
+        if($record.DriverSha256 -ine $Build.Driver.Sha256 -or $record.Build.Driver.Sha256 -ine $Build.Driver.Sha256 -or $record.Build.Driver.SignerThumbprint -ine $Build.Driver.SignerThumbprint -or $record.Build.BuildId -ne $Build.BuildId -or $record.Build.ApiVersion -ne $Build.ApiVersion -or $record.Destination -ine $V7Destination){throw 'Resume build ownership mismatch.'}
+        if(@($record.Profile.PSObject.Properties).Count -ne 9){throw 'Resume profile schema mismatch.'}
+        foreach($n in $V7ProfileNames){if($record.Profile.$n -cne $Profile.$n){throw "Resume profile mismatch: $n"}}
+    }
+    if(($State.Before | ConvertTo-Json -Depth 8 -Compress) -cne ($Initial.Before | ConvertTo-Json -Depth 8 -Compress) -or ($State.Expected | ConvertTo-Json -Depth 8 -Compress) -cne ($Initial.Expected | ConvertTo-Json -Depth 8 -Compress)){throw 'Original baseline or expected values were changed.'}
+    if([datetime]$Now.BootUtc -ne [datetime]$Initial.Before.BootUtc){throw 'Resume requires the same guest boot as the initial staging.'}
+    $rows=@(Compare-V7Points -Expected (ConvertTo-V7Map $Initial.Before.Points) -Actual $Now.Points)
+    if($rows.Count -ne 11 -or @($rows | Where-Object {-not $_.Match}).Count -ne 0){throw 'Guest profile changed since initial staging.'}
+    Assert-V7OwnedService -Configuration $Configuration
+    if($Configuration.Start -notin @(0,3) -or $null -eq $Service -or $Service.State -ne 'Stopped'){throw 'Resume requires the owned stopped Boot/demand service.'}
+    foreach($n in $V7ProfileNames){if($null -eq $Parameters -or $Parameters.$n -cne $Profile.$n){throw "Stored parameter mismatch: $n"}}
 }
 
 function Read-V7InstallState {
