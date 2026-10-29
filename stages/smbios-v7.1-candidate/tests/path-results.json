@@ -1,0 +1,94 @@
+﻿[
+    {
+        "Name":  "Absolute driver path retained",
+        "Passed":  true
+    },
+    {
+        "Name":  "NT DOS prefix retained",
+        "Passed":  true
+    },
+    {
+        "Name":  "SystemRoot alias resolves to Windows directory",
+        "Passed":  true
+    },
+    {
+        "Name":  "Boot-relative path is independent of current directory",
+        "Passed":  true
+    },
+    {
+        "Name":  "Boot-relative path accepts Windows casing",
+        "Passed":  true
+    },
+    {
+        "Name":  "Ownership accepts the actual guest configuration",
+        "Passed":  true
+    },
+    {
+        "Name":  "Other absolute driver remains unowned",
+        "Passed":  true
+    },
+    {
+        "Name":  "Other relative driver remains unowned",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: .\\System32\\drivers\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: ..\\Windows\\System32\\drivers\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: System32\\..\\System32\\drivers\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: System32\\drivers\\..\\drivers\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: System32\\drivers\\subdir\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: System32\\drivers\\hwsmbios.sys extra",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: System32\\drivers\\hwsmbios.sys:stream",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: System32\\drivers\\hwsmbios.sys.",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: C:Windows\\System32\\drivers\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: \\\\server\\share\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: \\??\\UNC\\server\\share\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: \\??\\System32\\drivers\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Reject ambiguous/unsafe form: \\??\\\\SystemRoot\\System32\\drivers\\hwsmbios.sys",
+        "Passed":  true
+    },
+    {
+        "Name":  "Filesystem-driver type remains unowned",
+        "Passed":  true
+    }
+]

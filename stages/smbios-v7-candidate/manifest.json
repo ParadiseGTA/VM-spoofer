@@ -1,6 +1,6 @@
 {
   "name": "smbios-v7-candidate",
-  "status": "guest-plan-passed; installer-path-fixed; verified-staging-resume-and-guest-load-pending",
+  "status": "guest-firmware-CIM-and-IOCTL-passed; BIOS-registry-mirror-failed; not-accepted",
   "api_version": 1,
   "build_id": 7001,
   "driver_sha256": "41778153984870CB00B18055172A858F6C34A73AC8A8A2ACCFE3C5BDE02D7E47",

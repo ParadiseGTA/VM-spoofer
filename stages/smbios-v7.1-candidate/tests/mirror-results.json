@@ -1,0 +1,16 @@
+[
+  {
+    "mode": "checked",
+    "compile_exit": 0,
+    "run_exit": 0,
+    "stdout": "mirror: open/create failures cannot reach any value writes\nmirror: exact nine-name mapping, created/opened dispositions and readback order\nmirror: every mid-set/read failure preserves counts, first failure and exactly one close\nmirror: entire profile validated before any open/write\nMIRROR RESULT: 7779 assertions, 0 failures\n",
+    "stderr": ""
+  },
+  {
+    "mode": "asan",
+    "compile_exit": 0,
+    "run_exit": 0,
+    "stdout": "mirror: open/create failures cannot reach any value writes\nmirror: exact nine-name mapping, created/opened dispositions and readback order\nmirror: every mid-set/read failure preserves counts, first failure and exactly one close\nmirror: entire profile validated before any open/write\nMIRROR RESULT: 7779 assertions, 0 failures\n",
+    "stderr": ""
+  }
+]

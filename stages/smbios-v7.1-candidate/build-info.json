@@ -1,0 +1,52 @@
+{
+    "SchemaVersion":  1,
+    "ApiVersion":  1,
+    "BuildId":  7002,
+    "GuestAccepted":  false,
+    "Driver":  {
+                   "File":  "hwsmbios.sys",
+                   "Sha256":  "6953C583D4B3FFE02E09688D01FB1204D8C9A9DF21B5BDC21C74A120D1033965",
+                   "SignerThumbprint":  "D29823B8ECD22CB1599BEDD3A178CF76B215D717"
+               },
+    "Tools":  {
+                  "MSVC":  "14.44.35207",
+                  "KernelKit":  "10.0.28000.0",
+                  "SharedUcrtKit":  "10.0.26100.0",
+                  "SignTool":  "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\signtool.exe"
+              },
+    "Signature":  {
+                      "Status":  "UnknownError",
+                      "Message":  "A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider",
+                      "Note":  "Test signature; host chain trust is not inferred from signing success."
+                  },
+    "Inputs":  [
+                   {
+                       "File":  "hwsmbios.c",
+                       "Sha256":  "056711E231F5F602204F8C703718835BC8F79629F767FF1AC317DD6D9394E72D"
+                   },
+                   {
+                       "File":  "hws_anchor.h",
+                       "Sha256":  "5B8467BF134A9626291AB77CDFBF831005B1CC4A2018052531638EC12C4009D1"
+                   },
+                   {
+                       "File":  "hws_status.h",
+                       "Sha256":  "E2BAB4DA75086AFCD8B1BFB57CB752C738A82E9F13ED2A19767509822D17C479"
+                   },
+                   {
+                       "File":  "core\\hws_table.c",
+                       "Sha256":  "883EA3560E7E8F944401B217DDCF84DF9B1DFB385A98D80F97570411147E6F0E"
+                   },
+                   {
+                       "File":  "core\\hws_table.h",
+                       "Sha256":  "315ED691A5041A401DF594AD9185C4EBE2049E291C48D9274B38515AE6D147DE"
+                   },
+                   {
+                       "File":  "core\\hws_mirror.c",
+                       "Sha256":  "BF79A375334AE53292695263C337F6CC2A8AFDA4BC16FEAD5D4B64B97AE5D61F"
+                   },
+                   {
+                       "File":  "core\\hws_mirror.h",
+                       "Sha256":  "3E3FEAC6DF3C3E3572A8C4082EA568A7C4637E7BCCDAEEE54C8C88F5183CD5F3"
+                   }
+               ]
+}

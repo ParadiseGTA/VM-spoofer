@@ -1,0 +1,16 @@
+[
+  {
+    "mode": "checked",
+    "compile_exit": 0,
+    "run_exit": 0,
+    "stdout": "core: complete valid table, preservation, counts and idempotence\ncore: zero/shared indices, protected aliases and future headers\ncore: malformed late records, truncation and exact logical capacity\ncore: long bounded source strings and 8-bit index exhaustion\ncore: invalid buffer/result/profile overlap is rejected without writes\ncore: 6000 deterministic mutated/truncated inputs against inaccessible guard pages\nCORE RESULT: 2439339 assertions, 0 failures; 6000 mutation cases, seed 0x407d2a91\n",
+    "stderr": ""
+  },
+  {
+    "mode": "asan",
+    "compile_exit": 0,
+    "run_exit": 0,
+    "stdout": "core: complete valid table, preservation, counts and idempotence\ncore: zero/shared indices, protected aliases and future headers\ncore: malformed late records, truncation and exact logical capacity\ncore: long bounded source strings and 8-bit index exhaustion\ncore: invalid buffer/result/profile overlap is rejected without writes\ncore: 6000 deterministic mutated/truncated inputs against inaccessible guard pages\nCORE RESULT: 2439339 assertions, 0 failures; 6000 mutation cases, seed 0x407d2a91\n",
+    "stderr": ""
+  }
+]

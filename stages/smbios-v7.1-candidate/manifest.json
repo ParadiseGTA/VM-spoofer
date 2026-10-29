@@ -1,0 +1,181 @@
+{
+  "name": "smbios-v7.1-candidate",
+  "status": "host-built-and-tested; guest-acceptance-pending; recover7001-first",
+  "api_version": 1,
+  "build_id": 7002,
+  "driver_sha256": "6953C583D4B3FFE02E09688D01FB1204D8C9A9DF21B5BDC21C74A120D1033965",
+  "validation": {
+    "guest_script_checks": 53,
+    "resume_checks": 18,
+    "service_path_checks": 23,
+    "mirror_checked_and_asan_assertions_each": 7779,
+    "firmware_table_core": "unchanged from7001; observed firmware/CIM success in7001, not a full7002 guest acceptance"
+  },
+  "limits": [
+    "Windows may overwrite early registry values; nine postboot type/value checks mandatory",
+    "No global atomicity or general physical-memory safety claim",
+    "LAB fixture; not realistic PC catalog"
+  ],
+  "files": [
+    {
+      "path": "build-info.json",
+      "bytes": 2439,
+      "sha256": "4b2bf4887b48070a89b90ec96546fb54aba6027a578cf582156f497da4c70f07"
+    },
+    {
+      "path": "Build.ps1",
+      "bytes": 5269,
+      "sha256": "db6b2c5749a8b9a8610170986ed03d48d1415c673617f67e64dd4f778af61784"
+    },
+    {
+      "path": "Common.ps1",
+      "bytes": 22486,
+      "sha256": "bd78dd710d435fe92fd8b5ef426f751b1673c56fbc01ba848d7db39967838dae"
+    },
+    {
+      "path": "core/hws_mirror.c",
+      "bytes": 3577,
+      "sha256": "bf79a375334ae53292695263c337f6cc2a8afda4bc16fead5d4b64b97ae5d61f"
+    },
+    {
+      "path": "core/hws_mirror.h",
+      "bytes": 2631,
+      "sha256": "3e3feac6df3c3e3572a8c4082ea568a7c4637e7bccdaeee54c8c88f5183cd5f3"
+    },
+    {
+      "path": "core/hws_table.c",
+      "bytes": 13566,
+      "sha256": "883ea3560e7e8f944401b217ddcf84df9b1dfb385a98d80f97570411147e6f0e"
+    },
+    {
+      "path": "core/hws_table.h",
+      "bytes": 3003,
+      "sha256": "315ed691a5041a401df594ad9185c4ebe2049e291c48d9274b38515ae6d147de"
+    },
+    {
+      "path": "hws_anchor.h",
+      "bytes": 2377,
+      "sha256": "5b8467bf134a9626291ab77cdfbf831005b1cc4a2018052531638ec12c4009d1"
+    },
+    {
+      "path": "hws_status.h",
+      "bytes": 894,
+      "sha256": "e2bab4da75086afcd8b1bfb57cb752c738a82e9f13ed2a19767509822d17c479"
+    },
+    {
+      "path": "hwsmbios.c",
+      "bytes": 18343,
+      "sha256": "056711e231f5f602204f8c703718835bc8f79629f767ff1ac317dd6d9394e72d"
+    },
+    {
+      "path": "hwsmbios.sys",
+      "bytes": 34184,
+      "sha256": "6953c583d4b3ffe02e09688d01fb1204d8c9a9df21b5bdc21c74a120d1033965"
+    },
+    {
+      "path": "Install.ps1",
+      "bytes": 7786,
+      "sha256": "3524cefee4f4fea3188d31e31f9f5a531d56cbf688fdece5f65f331ca096844d"
+    },
+    {
+      "path": "profile.json",
+      "bytes": 319,
+      "sha256": "24570898ec91b401b4c254b03155ecd991819083b23ee979bc0f46830e333ef5"
+    },
+    {
+      "path": "README.md",
+      "bytes": 11477,
+      "sha256": "c14006573c5dcc78d9bd5c63d464498ec8df4f3d3fb30f2d1ad707deb74416b7"
+    },
+    {
+      "path": "Recovery.ps1",
+      "bytes": 8060,
+      "sha256": "1b07eadc8c84b9a7ee01f843fedbac576aaf8efe9dea845e259fc13d4cadb8e1"
+    },
+    {
+      "path": "tests/anchor-results.json",
+      "bytes": 435,
+      "sha256": "70c2d85f0e54de5e37bfcfdcd1e883b6ac40c32e7d56cf209020d85b3b5a7558"
+    },
+    {
+      "path": "tests/anchor_run.py",
+      "bytes": 1758,
+      "sha256": "f5c202451e3488d7fa378b4f0eb5f0fea4804be09470be0f772c50a9c08823d3"
+    },
+    {
+      "path": "tests/anchor_tests.c",
+      "bytes": 3673,
+      "sha256": "410f80c48138a823acd137a31b7044ba431e9dfc56d775c06fe51d7c14d26f01"
+    },
+    {
+      "path": "tests/core-results.json",
+      "bytes": 1219,
+      "sha256": "702f0397134f1e5ec9b120be2b68f111bfa92a31a414ef2d3d1032a4edd4441b"
+    },
+    {
+      "path": "tests/core_run.py",
+      "bytes": 2032,
+      "sha256": "ee16c2ab2fbc6da9a916fa0cae41817f4799b81e66aee25e0b7ac59966c2c99b"
+    },
+    {
+      "path": "tests/core_tests.c",
+      "bytes": 15698,
+      "sha256": "170f1cad2fcc0a48fac62850d052f4ac6a6db587e3bc0079f9c3d5f6c210949d"
+    },
+    {
+      "path": "tests/guest-results.json",
+      "bytes": 6148,
+      "sha256": "01286dd77dbcecae7939602ffb27a2ce40c67de60a5a65f5e8fee6428c192b5e"
+    },
+    {
+      "path": "tests/GuestScripts.Tests.ps1",
+      "bytes": 16703,
+      "sha256": "4855bb0e9c3c07e9cc9fcf67b1186f59005d1a4115727d7032471d18b856d0df"
+    },
+    {
+      "path": "tests/mirror-results.json",
+      "bytes": 879,
+      "sha256": "cf2968b58c3f274f29a6c0f6e4c3c43c31f8cf34107a78d3310ffb8a64ad55b0"
+    },
+    {
+      "path": "tests/mirror_notes.md",
+      "bytes": 1969,
+      "sha256": "5797a0d18efb4398bc9144a5d7de68858655d2e7ab6c8f8f2f47eb697b995d2b"
+    },
+    {
+      "path": "tests/mirror_run.py",
+      "bytes": 2146,
+      "sha256": "387888196cbd7df3ee7e35dfa7cb6e464867c1649bc79560671dfc73db55a83e"
+    },
+    {
+      "path": "tests/mirror_tests.c",
+      "bytes": 9205,
+      "sha256": "c07a7d402451f6a796c05776b52ee4ef09263172d64fa4201a5b099263ecf27c"
+    },
+    {
+      "path": "tests/path-results.json",
+      "bytes": 2730,
+      "sha256": "5daee774d95403d29c2ece511dc92cf49e597839513fcb4c636e77c9d120aaaa"
+    },
+    {
+      "path": "tests/resume-results.json",
+      "bytes": 2005,
+      "sha256": "cbbcd5cc0b8d05697f2936407af1d9e6ae258a100771e7b61e5661c991f1c59c"
+    },
+    {
+      "path": "tests/Resume.Tests.ps1",
+      "bytes": 7630,
+      "sha256": "3ea0dd88730d7aa6e17f007aaaca3c81bdd97e6fa941d27305a8fec485bf5978"
+    },
+    {
+      "path": "tests/ServicePaths.Tests.ps1",
+      "bytes": 3150,
+      "sha256": "8232858a984263186de7968d9114b31e30bbde8a55306029b3950a2303731c30"
+    },
+    {
+      "path": "Verify.ps1",
+      "bytes": 4479,
+      "sha256": "1b16998462ff56f8788908996e6a339a82ce1cc3766b8cfe65a7eece1ee72b35"
+    }
+  ]
+}

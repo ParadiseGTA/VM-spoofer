@@ -1,0 +1,74 @@
+﻿[
+    {
+        "Name":  "Actual failed staging is accepted: Type1 Start0 SystemRoot-relative path, same boot and baseline",
+        "Passed":  true
+    },
+    {
+        "Name":  "Demand-start stopped staging is also resumable",
+        "Passed":  true
+    },
+    {
+        "Name":  "Wrong stage is rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Changed source profile is rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Different driver hash is rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Running driver cannot be resumed",
+        "Passed":  true
+    },
+    {
+        "Name":  "Resume cannot continue after a reboot",
+        "Passed":  true
+    },
+    {
+        "Name":  "Changed current hardware points are rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Overwritten initial baseline is rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Changed desired values cannot silently replace the old plan",
+        "Passed":  true
+    },
+    {
+        "Name":  "Changed live parameter is rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Other service executable remains unowned",
+        "Passed":  true
+    },
+    {
+        "Name":  "Disabled service is not silently re-enabled by Resume",
+        "Passed":  true
+    },
+    {
+        "Name":  "The immutable typed registry baseline cannot be replaced",
+        "Passed":  true
+    },
+    {
+        "Name":  "Resume rejects changed current registry absence/type/value",
+        "Passed":  true
+    },
+    {
+        "Name":  "Actual Boot0 failure resumes without invoking SC or changing baseline",
+        "Passed":  true
+    },
+    {
+        "Name":  "Demand3 changes Boot once then accepts the Windows-relative path",
+        "Passed":  true
+    },
+    {
+        "Name":  "Native failure leaves the original resumable stage and baseline",
+        "Passed":  true
+    }
+]

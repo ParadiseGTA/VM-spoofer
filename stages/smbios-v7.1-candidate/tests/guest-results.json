@@ -1,0 +1,214 @@
+[
+    {
+        "Name":  "Every entrypoint parses in Windows PowerShell 5.1",
+        "Passed":  true
+    },
+    {
+        "Name":  "Nine distinct contract fields accepted",
+        "Passed":  true
+    },
+    {
+        "Name":  "Legacy ambiguous Board field rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Overlength or control-character values rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Build metadata refuses provisional/non-pinned identity",
+        "Passed":  true
+    },
+    {
+        "Name":  "Source hash mismatch rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Native service error is propagated",
+        "Passed":  true
+    },
+    {
+        "Name":  "Native service success accepted without executing SC",
+        "Passed":  true
+    },
+    {
+        "Name":  "Board manufacturer/product and BIOS/system vendors remain separate",
+        "Passed":  true
+    },
+    {
+        "Name":  "Changed UUID/MAC cannot pass acceptance",
+        "Passed":  true
+    },
+    {
+        "Name":  "Full status succeeds with valid declared lengths",
+        "Passed":  true
+    },
+    {
+        "Name":  "Running/file hash cannot substitute for loaded API/build",
+        "Passed":  true
+    },
+    {
+        "Name":  "Page-rounded output beyond declared table is refused",
+        "Passed":  true
+    },
+    {
+        "Name":  "A failed kernel operation cannot be masked by matching CIM",
+        "Passed":  true
+    },
+    {
+        "Name":  "Kernel missing BIOS key remains failure",
+        "Passed":  true
+    },
+    {
+        "Name":  "A successful status with fewer than nine mirror writes is rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Opening an existing BIOS key is a valid disposition",
+        "Passed":  true
+    },
+    {
+        "Name":  "An unknown BIOS key disposition is rejected",
+        "Passed":  true
+    },
+    {
+        "Name":  "Optional absent cache is permitted as skipped",
+        "Passed":  true
+    },
+    {
+        "Name":  "Access-denied cache is failure rather than skipped",
+        "Passed":  true
+    },
+    {
+        "Name":  "Cache write error is not success",
+        "Passed":  true
+    },
+    {
+        "Name":  "Status response must contain all eighty bytes",
+        "Passed":  true
+    },
+    {
+        "Name":  "Status buffer decodes unsigned NTSTATUS and identity",
+        "Passed":  true
+    },
+    {
+        "Name":  "A successful zero-byte API response cannot pass a negative IOCTL probe",
+        "Passed":  true
+    },
+    {
+        "Name":  "An error with unexpected payload cannot pass a negative IOCTL probe",
+        "Passed":  true
+    },
+    {
+        "Name":  "Expected unsupported error with zero bytes passes the probe",
+        "Passed":  true
+    },
+    {
+        "Name":  "Short status buffer requires insufficient-buffer error and no payload",
+        "Passed":  true
+    },
+    {
+        "Name":  "An unrelated service ImagePath cannot be recovered/deleted",
+        "Passed":  true
+    },
+    {
+        "Name":  "Expected NT-prefixed driver ImagePath is normalized",
+        "Passed":  true
+    },
+    {
+        "Name":  "Recovery requires all original fields before cleanup",
+        "Passed":  true
+    },
+    {
+        "Name":  "Recovery rejects same boot and running driver",
+        "Passed":  true
+    },
+    {
+        "Name":  "Recovery refuses changed SYS",
+        "Passed":  true
+    },
+    {
+        "Name":  "Partial cleanup may resume with absent owned service",
+        "Passed":  true
+    },
+    {
+        "Name":  "Already removed component can be verified idempotently",
+        "Passed":  true
+    },
+    {
+        "Name":  "Successful recovery contract does not require native cleanup in host tests",
+        "Passed":  true
+    },
+    {
+        "Name":  "Empty partial installation can finish before archive creation",
+        "Passed":  true
+    },
+    {
+        "Name":  "Any remaining component requires a valid archived candidate",
+        "Passed":  true
+    },
+    {
+        "Name":  "Remaining component refuses a changed archive",
+        "Passed":  true
+    },
+    {
+        "Name":  "All nine postboot REG_SZ values must exist and match",
+        "Passed":  true
+    },
+    {
+        "Name":  "Missing postboot registry values cannot be hidden by good CIM/status",
+        "Passed":  true
+    },
+    {
+        "Name":  "Same text stored with wrong registry kind fails mirror verification",
+        "Passed":  true
+    },
+    {
+        "Name":  "One different postboot registry value fails verification",
+        "Passed":  true
+    },
+    {
+        "Name":  "Typed baseline preserves absence rather than treating it as an empty string",
+        "Passed":  true
+    },
+    {
+        "Name":  "A cold-boot mirror left at profile values fails an originally absent baseline",
+        "Passed":  true
+    },
+    {
+        "Name":  "Typed baseline round-trips binary, multistring, expandable and numeric values",
+        "Passed":  true
+    },
+    {
+        "Name":  "Snapshot encoding cannot silently disagree with its recorded typed value",
+        "Passed":  true
+    },
+    {
+        "Name":  "An empty OS-owned key is retained without claiming key-lifecycle equality",
+        "Passed":  true
+    },
+    {
+        "Name":  "Immutable initial evidence cannot be overwritten",
+        "Passed":  true
+    },
+    {
+        "Name":  "Current state can be atomically replaced under PowerShell 5.1",
+        "Passed":  true
+    },
+    {
+        "Name":  "Install refuses physical host before any write",
+        "Passed":  true
+    },
+    {
+        "Name":  "Recovery Prepare refuses physical host before any write",
+        "Passed":  true
+    },
+    {
+        "Name":  "Recovery Complete refuses physical host before any write",
+        "Passed":  true
+    },
+    {
+        "Name":  "Verify refuses physical host before a native IOCTL",
+        "Passed":  true
+    }
+]
