@@ -98,9 +98,8 @@ function New-BiosUuid {
 }
 
 function New-Mac {
-    $oui = @('00:0c:29', '00:50:56', '00:05:69', '00:1c:14')
-    $prefix = $oui[(Get-Random -Maximum $oui.Count)]
-    '{0}:{1}:{2}:{3}' -f $prefix, (New-Hex 2), (New-Hex 2), (New-Hex 2)
+    # Workstation's documented manual/static range; automatic OUIs are not interchangeable.
+    '00:50:56:{0:x2}:{1}:{2}' -f (Get-Random -Minimum 0 -Maximum 64), (New-Hex 2), (New-Hex 2)
 }
 
 function New-Wwn {
@@ -204,8 +203,12 @@ function Get-VmxValue {
 }
 
 function Set-VmxValue {
-    param([System.Collections.Generic.List[string]]$Lines, [string]$Key, [string]$Value)
+    param([System.Collections.Generic.List[string]]$Lines, [string]$Key, $Value)
     $pat = '^\s*' + [regex]::Escape($Key) + '\s*='
+    if ($null -eq $Value) {
+        for ($i = $Lines.Count - 1; $i -ge 0; $i--) { if ($Lines[$i] -match $pat) { $Lines.RemoveAt($i) } }
+        return
+    }
     $line = '{0} = "{1}"' -f $Key, $Value
     $hit = $false
     for ($i = 0; $i -lt $Lines.Count; $i++) {
@@ -307,10 +310,15 @@ function Get-ItemWrite {
         }
         'mac_uuid' {
             $out = [ordered]@{ 'uuid.bios' = (New-BiosUuid); 'uuid.location' = (New-BiosUuid) }
+            $usedMacs = @{}
             foreach ($n in $nets) {
-                $out["$n.address"] = (New-Mac)
+                $attempt = 0
+                do { $mac = New-Mac; $attempt++; if ($attempt -gt 64) { throw 'could not allocate distinct MAC addresses for this VM' } } while ($usedMacs.ContainsKey($mac))
+                $usedMacs[$mac] = $true
+                $out["$n.address"] = $mac
                 $out["$n.addressType"] = 'static'
-                $out["$n.generatedAddress"] = (New-Mac)
+                $out["$n.generatedAddress"] = $null
+                $out["$n.generatedAddressOffset"] = $null
             }
             return $out
         }
@@ -453,7 +461,7 @@ function ConvertTo-PlainMap {
     param($Node)
     $out = [ordered]@{}
     if ($null -eq $Node) { return $out }
-    foreach ($p in $Node.PSObject.Properties) { $out[$p.Name] = [string]$p.Value }
+    foreach ($p in $Node.PSObject.Properties) { $out[$p.Name] = if ($null -eq $p.Value) { $null } else { [string]$p.Value } }
     $out
 }
 
@@ -538,7 +546,7 @@ function Invoke-Build {
 
         $kept = [ordered]@{}
         foreach ($k in $map.Keys) {
-            if (Test-AllowedKey -Key $k) { $kept[$k] = [string]$map[$k] }
+            if (Test-AllowedKey -Key $k) { $kept[$k] = if ($null -eq $map[$k]) { $null } else { [string]$map[$k] } }
             else { $dropped.Add($k) }
         }
         if ($kept.Count -eq 0) {
@@ -555,9 +563,13 @@ function Invoke-Build {
         Write-Trace ('dropped keys not in allowlist: ' + (($dropped | Select-Object -Unique) -join ', '))
     }
 
-    $written['smbios.reflectHost'] = 'FALSE'
-    $written['disk.EnableUUID'] = 'TRUE'
-    $written['uuid.action'] = 'keep'
+    if ($written.Contains('uuid.bios') -or $written.Contains('uuid.location')) {
+        $written['uuid.action'] = 'keep'
+        $written['smbios.reflectHost'] = 'FALSE'
+    }
+    if ($written.Contains('serialNumber') -or $written.Contains('hw.model') -or $written.Contains('board-id')) {
+        $written['smbios.reflectHost'] = 'FALSE'
+    }
 
     [pscustomobject]@{
         Vmx     = $VmxPath
@@ -572,7 +584,7 @@ function Get-Diff {
     $rows = New-Object System.Collections.Generic.List[object]
     foreach ($k in $Written.Keys) {
         $old = Get-VmxValue $Lines $k
-        $new = [string]$Written[$k]
+        $new = if ($null -eq $Written[$k]) { $null } else { [string]$Written[$k] }
         if ($old -ne $new) {
             $rows.Add([pscustomobject]@{ Key = $k; Old = $old; New = $new })
         }
@@ -587,13 +599,17 @@ function Test-VmxMap {
     $add = { param($Level, $What) $findings.Add([pscustomobject]@{ Level = $Level; What = $What }) }
 
     foreach ($k in $Written.Keys) {
+        if ($null -eq $Written[$k]) {
+            if ($k -notmatch '^ethernet\d+\.generatedAddress(?:Offset)?$') { & $add 'FAIL' "unsupported key removal: $k" }
+            continue
+        }
         $v = [string]$Written[$k]
         if ([string]::IsNullOrWhiteSpace($v)) { & $add 'FAIL' "empty value for $k"; continue }
 
         switch -Regex ($k) {
             '^uuid\.(bios|location)$'    { if ($v -notmatch '^([0-9A-Fa-f]{2} ){7}[0-9A-Fa-f]{2}-([0-9A-Fa-f]{2} ){7}[0-9A-Fa-f]{2}$') { & $add 'FAIL' "uuid shape: $k" } }
             '^SMBIOS\.uuid$'             { if ($v -notmatch '^([0-9A-Fa-f]{2} ){7}[0-9A-Fa-f]{2}-([0-9A-Fa-f]{2} ){7}[0-9A-Fa-f]{2}$') { & $add 'FAIL' "uuid shape: $k" } }
-            '\.address$'                 { if ($v -notmatch '^([0-9a-f]{2}:){5}[0-9a-f]{2}$') { & $add 'FAIL' "mac shape: $k" } }
+            '\.address$'                 { if ($v -notmatch '^00:50:56:[0-3][0-9a-f]:[0-9a-f]{2}:[0-9a-f]{2}$') { & $add 'FAIL' "MAC outside Workstation manual/static range: $k" } }
             '\.addressType$'             { if ($v -ne 'static') { & $add 'WARN' "addressType is $v" } }
             '\.wwn$'                     { if ($v -notmatch '^[0-9A-F]{16}$') { & $add 'FAIL' "wwn must be 16 hex: $k" } }
             '\.serialNumber$'            { if ($v.Length -gt 20) { & $add 'WARN' "serial over 20 chars: $k" } }
@@ -602,9 +618,22 @@ function Test-VmxMap {
         }
     }
 
-    if ($null -eq (Get-VmxValue $Lines 'disk.EnableUUID')) { & $add 'FAIL' 'disk.EnableUUID missing' }
-    $reflect = Get-VmxValue $Lines 'smbios.reflectHost'
-    if ($reflect -ne 'FALSE' -and $reflect -ne 'TRUE') { & $add 'FAIL' ('reflectHost unset or odd: ' + $reflect) }
+    $staticMacs = @{}
+    foreach ($key in @($Written.Keys | Where-Object { $_ -match '^ethernet\d+\.addressType$' -and $Written[$_] -eq 'static' })) {
+        $nic = $key.Substring(0, $key.Length - '.addressType'.Length)
+        $mac = Get-VmxValue $Lines "$nic.address"
+        if ($mac -notmatch '^00:50:56:[0-3][0-9a-f]:[0-9a-f]{2}:[0-9a-f]{2}$') { & $add 'FAIL' "invalid static MAC for $nic" }
+        if ($mac -and $staticMacs.ContainsKey($mac)) { & $add 'FAIL' "duplicate static MAC for $nic" }
+        if ($mac) { $staticMacs[$mac] = $true }
+        foreach ($suffix in @('generatedAddress', 'generatedAddressOffset')) {
+            if ($null -ne (Get-VmxValue $Lines "$nic.$suffix")) { & $add 'FAIL' "automatic MAC field must be removed in static mode: $nic.$suffix" }
+        }
+    }
+
+    if ($Written.Contains('smbios.reflectHost')) {
+        $reflect = Get-VmxValue $Lines 'smbios.reflectHost'
+        if ($reflect -ne 'FALSE' -and $reflect -ne 'TRUE') { & $add 'FAIL' ('reflectHost unset or odd: ' + $reflect) }
+    }
 
     $dupes = @{}
     foreach ($l in $Lines) {
@@ -731,7 +760,8 @@ function Invoke-Apply {
         [switch]$DryRun,
         [switch]$TestBoot,
         [switch]$MirrorHost,
-        [switch]$PlainFields
+        [switch]$PlainFields,
+        [object]$Plan
     )
 
     if ($DryRun -and $TestBoot) { throw '-DryRun cannot be combined with -TestBoot' }
@@ -744,15 +774,26 @@ function Invoke-Apply {
         Write-Trace ("warn: no virtualHW.version in {0}" -f $vmxFull)
     }
 
-    $identity = if ($Reuse) { Read-Identity -VmxPath $vmxFull } else { $null }
-    $build = Invoke-Build -Selected $Selected -Lines $lines -VmxPath $vmxFull -Identity $identity -Reuse:$Reuse
-    if ($MirrorHost) {
+    if ($null -ne $Plan) {
+        if ($Plan.Vmx -ine $vmxFull -or $Plan.SourceHash -ne $originalHash) { throw 'VMX path or contents changed since Preview; generate a new Preview' }
+        if (($Plan.Selected -join ',') -cne ($Selected -join ',') -or [bool]$Plan.Reuse -ne [bool]$Reuse -or
+            [bool]$Plan.MirrorHost -ne [bool]$MirrorHost -or [bool]$Plan.PlainFields -ne [bool]$PlainFields) {
+            throw 'selection or options changed since Preview; generate a new Preview'
+        }
+        $build = $Plan.Build
+        if ($null -eq $build -or $null -eq $build.Written) { throw 'invalid Preview plan' }
+        foreach ($key in $build.Written.Keys) { if (-not (Test-AllowedKey $key)) { throw "Preview contains a disallowed key: $key" } }
+    } else {
+        $identity = if ($Reuse) { Read-Identity -VmxPath $vmxFull } else { $null }
+        $build = Invoke-Build -Selected $Selected -Lines $lines -VmxPath $vmxFull -Identity $identity -Reuse:$Reuse
+    }
+    if ($MirrorHost -and $null -eq $Plan) {
         # smbios.c only runs the field replacement pass when it is mirroring the
         # host table; serialNumber/hw.model/board-id override it field by field.
         $build.Written['smbios.reflectHost'] = 'TRUE'
     }
 
-    if ($PlainFields) {
+    if ($PlainFields -and $null -eq $Plan) {
         # variant: drop the per-field *.reflectHost switches and let the plain
         # values stand. one boot to see whether vmware takes them that way.
         foreach ($k in @($build.Written.Keys)) {
@@ -765,15 +806,20 @@ function Invoke-Apply {
     $diff = Get-Diff -Lines $lines -Written $build.Written
 
     if ($DryRun) {
+        $candidateLines = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($line in $lines) { $candidateLines.Add($line) }
+        foreach ($key in $build.Written.Keys) { Set-VmxValue -Lines $candidateLines -Key $key -Value $build.Written[$key] }
+        $previewFindings = Test-VmxMap -Written $build.Written -Lines $candidateLines
         return [pscustomobject]@{
             Vmx     = $vmxFull
             Written = $build.Written
             Report  = $build.Report
             Diff    = $diff
             Backup  = $null
-            Findings = @()
+            Findings = $previewFindings
             Identity = $null
             Boot    = $null
+            Plan    = [pscustomobject]@{ Vmx = $vmxFull; SourceHash = $originalHash; Selected = @($Selected); Reuse = [bool]$Reuse; MirrorHost = [bool]$MirrorHost; PlainFields = [bool]$PlainFields; Build = $build }
         }
     }
 
@@ -809,7 +855,8 @@ function Invoke-Apply {
         $after = Read-VmxLines -Path $vmxFull
         $findings = Test-VmxMap -Written $build.Written -Lines $after
         foreach ($key in $build.Written.Keys) {
-            if ((Get-VmxValue $after $key) -cne [string]$build.Written[$key]) { throw "VMX readback differs for $key" }
+            $expected = if ($null -eq $build.Written[$key]) { $null } else { [string]$build.Written[$key] }
+            if ((Get-VmxValue $after $key) -cne $expected) { throw "VMX readback differs for $key" }
         }
         if (@($findings | Where-Object { $_.Level -eq 'FAIL' }).Count -gt 0) { throw 'written VMX failed validation' }
         if ($TestBoot) {
@@ -1025,7 +1072,7 @@ function Format-DiffText {
     if ($Report) {
         $ok = @($Report | Where-Object { $_.Note -eq 'ok' }).Count
         $na = @($Report | Where-Object { $_.Note -ne 'ok' }).Count
-        [void]$sb.AppendLine(('items: {0} written, {1} not applicable' -f $ok, $na))
+        [void]$sb.AppendLine(('items: {0} supported, {1} not applicable' -f $ok, $na))
         foreach ($r in $Report) {
             if ($r.Note -ne 'ok') { [void]$sb.AppendLine(('  skip  {0,-22} {1}' -f $r.Id, $r.Note)) }
         }
@@ -1036,7 +1083,8 @@ function Format-DiffText {
         [void]$sb.AppendLine(('{0} keys' -f @($Diff).Count))
         foreach ($d in $Diff) {
             $old = if ($null -eq $d.Old -or $d.Old -eq '') { '(unset)' } else { $d.Old }
-            [void]$sb.AppendLine(('{0,-40} {1}  ->  {2}' -f $d.Key, $old, $d.New))
+            $new = if ($null -eq $d.New) { '(removed)' } else { $d.New }
+            [void]$sb.AppendLine(('{0,-40} {1}  ->  {2}' -f $d.Key, $old, $new))
         }
         [void]$sb.AppendLine('')
     }
@@ -1065,7 +1113,7 @@ function Show-VmhwidGui {
     $tip.AutoPopDelay = 12000
 
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'VMHWID v0.4 - VMware profile randomiser'
+    $form.Text = 'VMHWID v0.6 - VMware profiles'
     $form.ClientSize = New-Object System.Drawing.Size(796, 522)
     $form.StartPosition = 'CenterScreen'
     $form.FormBorderStyle = 'FixedSingle'
@@ -1168,6 +1216,7 @@ function Show-VmhwidGui {
     $getChecked = {
         @($group.Controls | Where-Object { $_ -is [System.Windows.Forms.CheckBox] -and $_.Checked } | ForEach-Object { $_.Tag })
     }
+    $previewState = [pscustomobject]@{ Plan = $null }
 
     $needVmx = {
         try { $null = Resolve-VmxFile -VmxPath $txtPath.Text }
@@ -1188,8 +1237,10 @@ function Show-VmhwidGui {
         if (-not (& $needVmx)) { return }
         $sel = & $getChecked
         if ($sel.Count -eq 0) { $status.Text = 'nothing ticked'; return }
+        if ($null -eq $previewState.Plan) { $status.Text = 'Preview the selected changes before Apply'; return }
         try {
-            $res = Invoke-Apply -VmxPath $txtPath.Text -Selected $sel -Reuse:$chkKeep.Checked
+            $res = Invoke-Apply -VmxPath $txtPath.Text -Selected $sel -Reuse:$chkKeep.Checked -Plan $previewState.Plan
+            $previewState.Plan = $null
             $fails = @($res.Findings | Where-Object { $_.Level -eq 'FAIL' })
             $status.Text = ('applied {0} keys, {1} changed, {2} checks failed' -f $res.Written.Count, @($res.Diff).Count, $fails.Count)
             Write-Trace ('gui apply {0}: {1} keys, {2} fail' -f (Split-Path -Leaf $res.Vmx), $res.Written.Count, $fails.Count)
@@ -1202,13 +1253,15 @@ function Show-VmhwidGui {
     })
 
     $btnPreview.Add_Click({
+        $previewState.Plan = $null
         if (-not (& $needVmx)) { return }
         $sel = & $getChecked
         if ($sel.Count -eq 0) { $status.Text = 'nothing ticked'; return }
         try {
             $res = Invoke-Apply -VmxPath $txtPath.Text -Selected $sel -DryRun -Reuse:$chkKeep.Checked
-            Show-TextWindow -Title 'preview - nothing written yet' -Body (Format-DiffText -Diff $res.Diff -Report $res.Report -Findings @() -Head ('preview  ' + (Split-Path -Leaf $res.Vmx)))
-            $status.Text = ('preview: {0} keys would change' -f @($res.Diff).Count)
+            $previewState.Plan = if (@($res.Findings | Where-Object Level -eq 'FAIL').Count -eq 0) { $res.Plan } else { $null }
+            Show-TextWindow -Title 'preview - nothing written yet' -Body (Format-DiffText -Diff $res.Diff -Report $res.Report -Findings $res.Findings -Head ('preview  ' + (Split-Path -Leaf $res.Vmx)))
+            $status.Text = if ($null -ne $previewState.Plan) { 'Preview saved; Apply will use these exact values' } else { 'Preview validation failed; Apply is blocked' }
         } catch {
             [void][System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'preview failed')
         }
@@ -1380,7 +1433,7 @@ function Invoke-SelfTest {
     $checks['uuid.action keep'] = (Get-VmxValue $lines 'uuid.action') -eq 'keep'
     $checks['asset tag'] = $null -ne (Get-VmxValue $lines 'SMBIOS.assetTag')
     $checks['reflectHost off'] = (Get-VmxValue $lines 'smbios.reflectHost') -eq 'FALSE'
-    $checks['disk uuid on'] = (Get-VmxValue $lines 'disk.EnableUUID') -eq 'TRUE'
+    $checks['disk setting untouched'] = $null -eq (Get-VmxValue $lines 'disk.EnableUUID')
     $checks['memSize /4'] = [int](Get-VmxValue $lines 'memSize') % 4 -eq 0
     $checks['backup written'] = (Test-Path -LiteralPath $first.Backup)
     $checks['identity written'] = (Test-Path -LiteralPath $first.Identity)
@@ -1456,8 +1509,11 @@ if ($Apply) {
         'keys     : {0} would change' -f @($res.Diff).Count
         foreach ($d in $res.Diff) {
             $old = if ($null -eq $d.Old -or $d.Old -eq '') { '(unset)' } else { $d.Old }
-            '{0,-40} {1}  ->  {2}' -f $d.Key, $old, $d.New
+            $new = if ($null -eq $d.New) { '(removed)' } else { $d.New }
+            '{0,-40} {1}  ->  {2}' -f $d.Key, $old, $new
         }
+        foreach ($finding in $res.Findings) { '  {0} {1}' -f $finding.Level, $finding.What }
+        if (@($res.Findings | Where-Object Level -eq 'FAIL').Count -gt 0) { throw 'Preview validation failed; nothing applied' }
         return
     }
 

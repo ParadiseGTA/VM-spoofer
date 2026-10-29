@@ -1,6 +1,6 @@
 {
     "version":  1,
-    "evidence":  "derived from vmware-vmx.exe (Workstation 17, build 25388281) option strings + smbios.c unit messages; only names in that binary are honoured",
+    "evidence":  "Workstation 17 build 25388281 option strings and smbios.c messages; generatedAddressOffset removal follows Broadcom KB 324973",
     "allowed":  [
                     "uuid.bios",
                     "uuid.location",
@@ -8,6 +8,7 @@
                     "ethernet*.address",
                     "ethernet*.addressType",
                     "ethernet*.generatedAddress",
+                    "ethernet*.generatedAddressOffset",
                     "ethernet*.virtualDev",
                     "serialNumber",
                     "serialNumber.reflectHost",

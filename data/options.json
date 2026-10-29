@@ -32,7 +32,7 @@
                       "col":  0,
                       "row":  3,
                       "support":  "vmx",
-                      "writes":  "uuid.bios, uuid.location, uuid.action=keep, ethernetN.address + addressType"
+                      "writes":  "uuid.bios, uuid.location, uuid.action=keep, ethernetN.address + static addressType; removes generatedAddress and generatedAddressOffset"
                   },
                   {
                       "id":  "mb_uuid",

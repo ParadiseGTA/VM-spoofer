@@ -1,4 +1,23 @@
 VMHWID - VMware hardware profile randomiser
+v0.6 MAC and Preview correction - 2026-10-29
+------------------------------------------
+Manual MAC addresses use 00:50:56:00:00:00 through 00:50:56:3f:ff:ff.
+Static mode removes generatedAddress and generatedAddressOffset instead of
+generating another MAC. The host validator rejects an unsupported static MAC.
+
+The GUI requires Preview before Apply and reuses exactly that plan. Changing
+the VMX, selected items, or reuse options requires another Preview. Preview
+validates its proposed values and shows deleted fields as (removed).
+MAC/UUID no longer changes disk.EnableUUID. RAM-only changes only memSize.
+
+40 host regression cases and 25 SelfTest checks pass. Real guest acceptance
+is still pending. Reopen the GUI after this update; an already open window
+continues using the previous code.
+
+Realistic complete PC profiles are a requirement, not an implemented catalog.
+Existing independent CPU/board/disk value pools are still prototypes. See
+ROADMAP.md and docs\checkpoints\mac-and-preview-fix.md for acceptance rules.
+
 Host safety stage 1 - 2026-10-29
 -------------------------------
 Apply and Restore now check the target VM through vmrun, VMware processes,

@@ -54,7 +54,7 @@ function New-Fixture {
     $script:LogFile = Join-Path $dir 'test.log'
     New-Item -ItemType Directory -Path $script:BackupDir, $script:ProfileDir -Force | Out-Null
     $path = Join-Path $dir 'test machine.vmx'
-    $seed = @('.encoding = "UTF-8"', 'config.version = "8"', 'virtualHW.version = "19"', 'memSize = "4096"', 'displayName = "fixture"')
+    $seed = @('.encoding = "UTF-8"', 'config.version = "8"', 'virtualHW.version = "19"', 'memSize = "2048"', 'displayName = "fixture"')
     [IO.File]::WriteAllLines($path, $seed, (New-Object Text.UTF8Encoding($false)))
     $path
 }
@@ -311,6 +311,113 @@ Test-Case 'CLI Folder DryRun reaches the batch preview without writing' {
     } finally { $ErrorActionPreference = $previousErrorPreference }
     Assert-True ($code -eq 0 -and ($output -join "`n") -match 'planned') 'CLI batch preview failed'
     Assert-True ((Get-FileHash -LiteralPath $fixture).Hash -eq $hash) 'CLI batch preview changed VMX'
+}
+
+function Add-FixtureNics {
+    param([string]$Path, [int]$Count = 1)
+    for ($i = 0; $i -lt $Count; $i++) {
+        Add-Content -LiteralPath $Path -Value @("ethernet$i.present = `"TRUE`"", "ethernet$i.addressType = `"generated`"", "ethernet$i.generatedAddress = `"00:0c:29:11:22:$('{0:x2}' -f $i)`"", "ethernet$i.generatedAddressOffset = `"$i`"")
+    }
+}
+Test-Case 'Generated MAC values stay in the documented manual range' {
+    for ($i = 0; $i -lt 512; $i++) { Assert-True ((New-Mac) -match '^00:50:56:[0-3][0-9a-f]:[0-9a-f]{2}:[0-9a-f]{2}$') 'unsupported static MAC generated' }
+}
+Test-Case 'MAC preview plans removal of both automatic MAC fields' {
+    $fixture = New-Fixture
+    Add-FixtureNics $fixture
+    $hash = (Get-FileHash -LiteralPath $fixture).Hash
+    $preview = Invoke-Apply $fixture -Selected @('mac_uuid') -DryRun
+    Assert-True (@($preview.Findings | Where-Object Level -eq 'FAIL').Count -eq 0) 'valid preview failed checks'
+    Assert-True (@($preview.Diff | Where-Object { $_.Key -match 'generatedAddress' -and $null -eq $_.New }).Count -eq 2) 'automatic fields not shown as removals'
+    Assert-True (-not $preview.Written.Contains('disk.EnableUUID')) 'MAC selection changed unrelated disk setting'
+    Assert-True ((Get-FileHash -LiteralPath $fixture).Hash -eq $hash) 'preview changed fixture'
+}
+Test-Case 'Apply uses exact Preview values without generating a new profile' {
+    $fixture = New-Fixture
+    Add-FixtureNics $fixture
+    function Get-VmRuntimeState { param($VmxPath) New-State 'Stopped' }
+    $preview = Invoke-Apply $fixture -Selected @('mac_uuid') -DryRun
+    function Invoke-Build { throw 'Apply regenerated values after Preview' }
+    $result = Invoke-Apply $fixture -Selected @('mac_uuid') -Plan $preview.Plan
+    $lines = Read-VmxLines $fixture
+    foreach ($key in $preview.Written.Keys) {
+        $expected = $preview.Written[$key]
+        Assert-True ((Get-VmxValue $lines $key) -ceq $expected) ('Preview mismatch for ' + $key)
+    }
+    Assert-True (-not $result.RolledBack) 'valid saved plan was rolled back'
+}
+Test-Case 'Changed VMX invalidates Preview before any backup or write' {
+    $fixture = New-Fixture
+    $preview = Invoke-Apply $fixture -Selected @('mem_size') -DryRun
+    Add-Content -LiteralPath $fixture -Value '# external edit'
+    $hash = (Get-FileHash -LiteralPath $fixture).Hash
+    function Get-VmRuntimeState { param($VmxPath) New-State 'Stopped' }
+    Assert-Throws { Invoke-Apply $fixture -Selected @('mem_size') -Plan $preview.Plan } 'changed since Preview'
+    Assert-True ((Get-FileHash -LiteralPath $fixture).Hash -eq $hash) 'external edit overwritten'
+    Assert-True (@(Get-ChildItem -LiteralPath $script:BackupDir -File).Count -eq 0) 'stale plan reached write stage'
+}
+Test-Case 'Changed selection invalidates Preview' {
+    $fixture = New-Fixture
+    Add-FixtureNics $fixture
+    $preview = Invoke-Apply $fixture -Selected @('mac_uuid') -DryRun
+    function Get-VmRuntimeState { param($VmxPath) New-State 'Stopped' }
+    Assert-Throws { Invoke-Apply $fixture -Selected @('mem_size') -Plan $preview.Plan } 'selection or options changed'
+}
+Test-Case 'Changed options invalidate Preview' {
+    $fixture = New-Fixture
+    $preview = Invoke-Apply $fixture -Selected @('mem_size') -DryRun
+    function Get-VmRuntimeState { param($VmxPath) New-State 'Stopped' }
+    Assert-Throws { Invoke-Apply $fixture -Selected @('mem_size') -Reuse -Plan $preview.Plan } 'selection or options changed'
+    Assert-Throws { Invoke-Apply $fixture -Selected @('mem_size') -MirrorHost -Plan $preview.Plan } 'selection or options changed'
+    Assert-Throws { Invoke-Apply $fixture -Selected @('mem_size') -PlainFields -Plan $preview.Plan } 'selection or options changed'
+}
+Test-Case 'Preview for another VM cannot be applied' {
+    $fixture = New-Fixture
+    $preview = Invoke-Apply $fixture -Selected @('mem_size') -DryRun
+    $other = Join-Path (Split-Path -Parent $fixture) 'another.vmx'
+    Copy-Item -LiteralPath $fixture -Destination $other
+    function Get-VmRuntimeState { param($VmxPath) New-State 'Stopped' }
+    Assert-Throws { Invoke-Apply $other -Selected @('mem_size') -Plan $preview.Plan } 'changed since Preview'
+}
+Test-Case 'The invalid static MAC from the reported Preview is rejected' {
+    $fixture = New-Fixture
+    Add-FixtureNics $fixture
+    $hash = (Get-FileHash -LiteralPath $fixture).Hash
+    $preview = Invoke-Apply $fixture -Selected @('mac_uuid') -DryRun
+    $preview.Plan.Build.Written['ethernet0.address'] = '00:50:56:fc:b0:d5'
+    function Get-VmRuntimeState { param($VmxPath) New-State 'Stopped' }
+    Assert-Throws { Invoke-Apply $fixture -Selected @('mac_uuid') -Plan $preview.Plan } 'planned VMX failed validation'
+    Assert-True ((Get-FileHash -LiteralPath $fixture).Hash -eq $hash) 'invalid MAC was written'
+}
+Test-Case 'Identity replay preserves removal of automatic MAC fields' {
+    $fixture = New-Fixture
+    Add-FixtureNics $fixture
+    function Get-VmRuntimeState { param($VmxPath) New-State 'Stopped' }
+    $null = Invoke-Apply $fixture -Selected @('mac_uuid')
+    $result = Invoke-Apply $fixture -Selected @('mac_uuid') -Reuse
+    Assert-True (@($result.Diff).Count -eq 0) 'identity replay changed MAC or UUID'
+    Assert-True ($null -eq (Get-VmxValue (Read-VmxLines $fixture) 'ethernet0.generatedAddress')) 'identity replay restored an automatic MAC'
+}
+Test-Case 'Removal is restricted to automatic MAC fields' {
+    $fixture = New-Fixture
+    $hash = (Get-FileHash -LiteralPath $fixture).Hash
+    $preview = Invoke-Apply $fixture -Selected @('mem_size') -DryRun
+    $preview.Plan.Build.Written['memSize'] = $null
+    function Get-VmRuntimeState { param($VmxPath) New-State 'Stopped' }
+    Assert-Throws { Invoke-Apply $fixture -Selected @('mem_size') -Plan $preview.Plan } 'planned VMX failed validation'
+    Assert-True ((Get-FileHash -LiteralPath $fixture).Hash -eq $hash) 'unsupported key was removed'
+}
+Test-Case 'Multiple NICs get distinct supported static MAC values' {
+    $fixture = New-Fixture
+    Add-FixtureNics $fixture -Count 2
+    $preview = Invoke-Apply $fixture -Selected @('mac_uuid') -DryRun
+    Assert-True ($preview.Written['ethernet0.address'] -ne $preview.Written['ethernet1.address']) 'duplicate NIC addresses'
+    Assert-True (@($preview.Findings | Where-Object Level -eq 'FAIL').Count -eq 0) 'multi-NIC plan failed validation'
+}
+Test-Case 'RAM-only selection does not change UUID SMBIOS or disk settings' {
+    $fixture = New-Fixture
+    $preview = Invoke-Apply $fixture -Selected @('mem_size') -DryRun
+    Assert-True ($preview.Written.Count -eq 1 -and $preview.Written.Contains('memSize')) 'RAM-only selection included unrelated settings'
 }
 
 $reportPath = Join-Path $ArtifactsPath 'results.json'
