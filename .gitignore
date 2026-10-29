@@ -1,0 +1,31 @@
+# Local VM backups, identities, and diagnostic output
+/backup/
+/profiles/
+/logs/
+REPORT*.txt
+
+# Intermediate build files
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.tlog/
+*.lastbuildstate
+
+# Previous revisions and editor files
+*.bak*
+/handoff.backup-*.md
+/handoff.broken.md
+/handoff.recovered.md
+*.tmp
+*.swp
+.vs/
+.vscode/
+
+# Credentials and private signing material
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+*.pem

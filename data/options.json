@@ -1,0 +1,358 @@
+{
+    "version":  3,
+    "note":  "support: vmx = option exists in the binary; partial = related real knob; none = no knob",
+    "items":  [
+                  {
+                      "id":  "chipset",
+                      "label":  "Chipset",
+                      "col":  0,
+                      "row":  0,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "disk_wwn",
+                      "label":  "Hard Disk Wwn",
+                      "col":  0,
+                      "row":  1,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "gpu_rev",
+                      "label":  "Graphics Card Revision",
+                      "col":  0,
+                      "row":  2,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "mac_uuid",
+                      "label":  "MAC Address, UUID",
+                      "col":  0,
+                      "row":  3,
+                      "support":  "vmx",
+                      "writes":  "uuid.bios, uuid.location, uuid.action=keep, ethernetN.address + addressType"
+                  },
+                  {
+                      "id":  "mb_uuid",
+                      "label":  "Motherboard Uuid",
+                      "col":  0,
+                      "row":  4,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "net1_model",
+                      "label":  "Network Card 1 Model",
+                      "col":  0,
+                      "row":  5,
+                      "support":  "partial",
+                      "writes":  "ethernet0.virtualDev - driver and device name follow the adapter type"
+                  },
+                  {
+                      "id":  "pci_host",
+                      "label":  "PCI Host Bridge",
+                      "col":  0,
+                      "row":  6,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "sound_pci_subid",
+                      "label":  "PCI Sound Card SubID",
+                      "col":  0,
+                      "row":  7,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "mem_part",
+                      "label":  "Memory Part Number",
+                      "col":  0,
+                      "row":  8,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "smbios_bundle",
+                      "label":  "SMBIOS",
+                      "col":  0,
+                      "row":  9,
+                      "support":  "vmx",
+                      "writes":  "SMBIOS.assetTag, SMBIOS.noOEMStrings, SMBIOS.use12CharSerialNumber, smbios.reflectHost"
+                  },
+                  {
+                      "id":  "usb2_subid",
+                      "label":  "USB 2.0 SubID",
+                      "col":  0,
+                      "row":  10,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "cpu_id",
+                      "label":  "CPU ID",
+                      "col":  1,
+                      "row":  0,
+                      "support":  "vmx",
+                      "writes":  "cpuid.1.eax"
+                  },
+                  {
+                      "id":  "disk_serial",
+                      "label":  "Hard Disk Serial",
+                      "col":  1,
+                      "row":  1,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "disk_ide_model",
+                      "label":  "IDE Hard Disk Model",
+                      "col":  1,
+                      "row":  2,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "mb_brand",
+                      "label":  "Motherboard Brand",
+                      "col":  1,
+                      "row":  3,
+                      "support":  "partial",
+                      "writes":  "SMBIOS.addHostVendor - appends the host vendor string"
+                  },
+                  {
+                      "id":  "mb_version",
+                      "label":  "Motherboard Version",
+                      "col":  1,
+                      "row":  4,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "net2_model",
+                      "label":  "Network Card 2 Model",
+                      "col":  1,
+                      "row":  5,
+                      "support":  "partial",
+                      "writes":  "ethernet1.virtualDev"
+                  },
+                  {
+                      "id":  "pci_host_subid",
+                      "label":  "PCI Host Bridge SubID",
+                      "col":  1,
+                      "row":  6,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "mem_asset",
+                      "label":  "Memory Asset Tag",
+                      "col":  1,
+                      "row":  7,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "mem_serial",
+                      "label":  "Memory Serial Number",
+                      "col":  1,
+                      "row":  8,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "sound_model",
+                      "label":  "Sound Card Model",
+                      "col":  1,
+                      "row":  9,
+                      "support":  "partial",
+                      "writes":  "sound.virtualDev"
+                  },
+                  {
+                      "id":  "usb3_model",
+                      "label":  "USB 3.0 Model",
+                      "col":  1,
+                      "row":  10,
+                      "support":  "partial",
+                      "writes":  "usb_xhci.present"
+                  },
+                  {
+                      "id":  "cpu_model",
+                      "label":  "CPU Model",
+                      "col":  2,
+                      "row":  0,
+                      "support":  "vmx",
+                      "writes":  "cpuid.80000002..4 eax/ebx/ecx/edx + cpuid.1.eax"
+                  },
+                  {
+                      "id":  "gpu_brand",
+                      "label":  "Graphics Card Brand",
+                      "col":  2,
+                      "row":  1,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "kbd_model",
+                      "label":  "Keyboard Model",
+                      "col":  2,
+                      "row":  2,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "mb_model",
+                      "label":  "Motherboard Model",
+                      "col":  2,
+                      "row":  3,
+                      "support":  "vmx",
+                      "writes":  "hw.model (system product name)"
+                  },
+                  {
+                      "id":  "mouse_model",
+                      "label":  "Mouse Model",
+                      "col":  2,
+                      "row":  4,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "pci_other_subid",
+                      "label":  "Other PCI SubID",
+                      "col":  2,
+                      "row":  5,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "pci_root",
+                      "label":  "PCI Root Port",
+                      "col":  2,
+                      "row":  6,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "mem_brand",
+                      "label":  "Memory Brand",
+                      "col":  2,
+                      "row":  7,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "disk_sata_model",
+                      "label":  "SATA Hard Disk Model",
+                      "col":  2,
+                      "row":  8,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "sound_subid",
+                      "label":  "Sound Card SubID",
+                      "col":  2,
+                      "row":  9,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "usb_hub_product",
+                      "label":  "USB Hub Product",
+                      "col":  2,
+                      "row":  10,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "disk_fw",
+                      "label":  "Hard Disk Firmware",
+                      "col":  3,
+                      "row":  0,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "gpu_model",
+                      "label":  "Graphics Card Model",
+                      "col":  3,
+                      "row":  1,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "kbd_id",
+                      "label":  "Keyboard ID",
+                      "col":  3,
+                      "row":  2,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "mb_serial",
+                      "label":  "Motherboard Serial",
+                      "col":  3,
+                      "row":  3,
+                      "support":  "vmx",
+                      "writes":  "serialNumber (system serial)"
+                  },
+                  {
+                      "id":  "mouse_id",
+                      "label":  "Mouse ID",
+                      "col":  3,
+                      "row":  4,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "pci_bridge",
+                      "label":  "PCI Bridge",
+                      "col":  3,
+                      "row":  5,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "sound_pci",
+                      "label":  "PCI Sound Card",
+                      "col":  3,
+                      "row":  6,
+                      "support":  "partial",
+                      "writes":  "sound.virtualDev (hdaudio / es1371)"
+                  },
+                  {
+                      "id":  "mem_size",
+                      "label":  "Memory Size",
+                      "col":  3,
+                      "row":  7,
+                      "support":  "vmx",
+                      "writes":  "memSize"
+                  },
+                  {
+                      "id":  "disk_scsi_model",
+                      "label":  "SCSI Hard Disk Model",
+                      "col":  3,
+                      "row":  8,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  },
+                  {
+                      "id":  "usb2_model",
+                      "label":  "USB 2.0 Model",
+                      "col":  3,
+                      "row":  9,
+                      "support":  "partial",
+                      "writes":  "usb.present, ehci.present - controller present, names come from the pci id"
+                  },
+                  {
+                      "id":  "usb_hub_id",
+                      "label":  "USB Hub ID",
+                      "col":  3,
+                      "row":  10,
+                      "support":  "none",
+                      "writes":  "no vmx option in Workstation 17 - hardware profile is compiled into the virtual chipset and bios rom"
+                  }
+              ]
+}

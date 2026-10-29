@@ -1,0 +1,45 @@
+BENCH - what goes into the VM
+=============================
+
+share THIS folder in vmware (Options -> Shared Folders -> add, name it bench,
+read-write on), then inside the guest run Run-Autopilot.bat as administrator.
+
+what is here
+------------
+  Run-Autopilot.bat     launcher, elevates itself
+  Autopilot.ps1         three phases across two reboots, writes the report
+  HWSpoof.ps1           the window: driver, names, bios cache
+  Rename-Devices.ps1    adapter descriptions
+  driver\hwdiskflt.sys  signed kernel filter (also copied flat as hwdiskflt.sys,
+                        the autopilot looks in both places)
+
+what it does
+------------
+  1. test signing on            -> reboot
+  2. driver installed + filter  -> reboot
+  3. start, apply, scan, report
+
+the report lands next to the script, i.e. in this folder:
+  REPORT-<HOSTNAME>.txt
+
+what to read in it
+------------------
+  ---- driver ----     service Running, filter hwdiskflt,...
+  ---- expect ----     param Serial
+  ---- disks (raw ioctl) ----  raw.0.serial
+
+if raw.0.serial equals param Serial, the filter is in the stack and working.
+if it still shows the vmware default, the filter is not attached - send the
+whole report.
+
+rollback
+--------
+  run HWSpoof.ps1 -> Restore      puts bios strings and driver params back
+  HWSpoof.ps1 -> Driver remove    unhooks the filter (reboot to detach)
+  vm snapshot                      the real undo
+
+rebuilding the driver (only if the source changes)
+--------------------------------------------------
+  the source lives one level up in guest\hwspoof\driver\
+  cd guest\hwspoof\driver && build.bat && powershell -File sign.ps1
+  then copy bin\x64\Release\hwdiskflt.sys into bench\driver\
